@@ -1,0 +1,6997 @@
+{
+ "version": "v1.5",
+ "generated": "2026-12-30",
+ "items": [
+  {
+   "n": 1,
+   "t": "su 路径 · 系统分区",
+   "c": "root",
+   "a": "还原/移除系统分区里的 su 入口",
+   "g": "/system/bin/su、/system/xbin/su、/sbin/su 等",
+   "b": "cp -a /system/bin/su /system/xbin/su /sbin/su /sdcard/tianshi_backup/ 2>/dev/null；cp /proc/self/mountinfo /sdcard/tianshi_backup/mountinfo_before.txt",
+   "s": "先看它是不是 overlay 挂载出来的（是则卸载挂载而不是删文件）；原厂 /system 不带 su；删前确认没有其他地方依赖它",
+   "v": "回到本应用重扫，「su 路径 · 系统分区」全绿即闭环",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 先判它是 overlay 挂载还是真实文件"
+    },
+    {
+     "k": "exec",
+     "x": "grep -E '(/system/bin/su|/system/xbin/su|/sbin/su)' /proc/self/mountinfo"
+    },
+    {
+     "k": "note",
+     "x": "② 挂载出来的：卸载该挂载（重启后由模块决定是否恢复）"
+    },
+    {
+     "k": "exec",
+     "x": "umount -l /system/bin/su 2>/dev/null; umount -l /system/xbin/su 2>/dev/null"
+    },
+    {
+     "k": "note",
+     "x": "③ 真实文件：先备份再删"
+    },
+    {
+     "k": "exec",
+     "x": "mkdir -p /sdcard/tianshi_backup; cp -a /system/bin/su /sdcard/tianshi_backup/ 2>/dev/null"
+    },
+    {
+     "k": "exec",
+     "x": "mount -o rw,remount / 2>/dev/null; rm -f /system/bin/su /system/xbin/su /sbin/su"
+    },
+    {
+     "k": "note",
+     "x": "④ 更彻底：在管理器里关闭「把 su 注入系统分区」的模块后重启"
+    }
+   ]
+  },
+  {
+   "n": 2,
+   "t": "su 路径 · 数据与临时目录",
+   "c": "root",
+   "a": "清理数据/临时目录里的 su 副本",
+   "g": "/data/local/su、/data/local/tmp/su、/cache/su 等",
+   "b": "mkdir -p /sdcard/tianshi_backup; cp -a /data/local/su /data/local/tmp/su /sdcard/tianshi_backup/ 2>/dev/null",
+   "s": "确认不是当前 root 方案唯一入口（KernelSU 的su 在 /data/adb/ksu/bin）；先 ls -la 核对",
+   "v": "重扫，「su 路径 · 数据与临时目录」全绿即闭环",
+   "st": [
+    {
+     "k": "exec",
+     "x": "ls -la /data/local/su /data/local/bin/su /data/local/xbin/su /data/local/tmp/su /cache/su 2>/dev/null"
+    },
+    {
+     "k": "exec",
+     "x": "mkdir -p /sdcard/tianshi_backup; cp -a /data/local/su /data/local/tmp/su /sdcard/tianshi_backup/ 2>/dev/null"
+    },
+    {
+     "k": "exec",
+     "x": "rm -f /data/local/su /data/local/bin/su /data/local/xbin/su /data/local/tmp/su /cache/su /var/bin/su"
+    },
+    {
+     "k": "note",
+     "x": "临时目录里其他 root 工具残留也一并清理：ls -la /data/local/tmp 后按需 rm -rf"
+    }
+   ]
+  },
+  {
+   "n": 3,
+   "t": "su 路径 · 框架专属 (KSU/APatch/ramdisk)",
+   "c": "root",
+   "a": "框架自带 su —— 不要删，改用隐藏（Shamiko / susfs）",
+   "g": "/data/adb/ksu/bin/su、/data/adb/ap/bin/su、/debug_ramdisk/su",
+   "b": "cp -a /data/adb/ksu /sdcard/tianshi_backup/ksu_backup 2>/dev/null；cp -a /data/adb/ap /sdcard/tianshi_backup/ap_backup 2>/dev/null",
+   "s": "这些是 root 方案本体，删了会丢 root；正确做法是隐藏而不是删除；操作前确认随时可刷机回滚",
+   "v": "重扫，「su 路径 · 框架专属」变绿，且 su -c id 仍可用",
+   "st": [
+    {
+     "k": "note",
+     "x": "方案 A（推荐）：装 Shamiko / susfs 隐藏模块后重启，并把本应用加入 KernelSU 的「隐藏应用」名单"
+    },
+    {
+     "k": "note",
+     "x": "方案 B：susfs 的 SUS_PATH 隐藏规则加：/data/adb/ksu/bin/su、/data/adb/ap/bin/su、/debug_ramdisk/su"
+    },
+    {
+     "k": "note",
+     "x": "方案 C：临时禁止本应用读取：KernelSU → 超级用户 → 隐藏 → 勾选本应用"
+    },
+    {
+     "k": "exec",
+     "x": "ls -la /data/adb/ksu/bin/su /data/adb/ap/bin/su /debug_ramdisk/su 2>/dev/null   # 确认路径后写隐藏规则"
+    }
+   ]
+  },
+  {
+   "n": 4,
+   "t": "PATH 环境变量中的 su",
+   "c": "root",
+   "a": "隐藏 PATH 里可被枚举到的 su",
+   "g": "PATH 中任目录下的 su",
+   "b": "echo $PATH > /sdcard/tianshi_backup/path_before.txt",
+   "s": "先确认这些目录属于你自己的 root 方案，不要把系统 PATH 改乱（会导致 adb/命令行失效）",
+   "v": "重扫，「PATH 环境变量中的 su」变绿",
+   "st": [
+    {
+     "k": "exec",
+     "x": "echo $PATH | tr ':' '\\n' | while read d; do [ -e \"$d/su\" ] && echo \"找到 su: $d/su\"; done"
+    },
+    {
+     "k": "note",
+     "x": "隐藏：susfs 的 SUS_PATH 规则把该目录下的 su 屏蔽，或在模块脚本里把该目录从 PATH 去掉"
+    },
+    {
+     "k": "note",
+     "x": "例（susfs/ksu 模块的 post-fs-data.sh）：susfs_cmd add_sus_path /system/bin/su"
+    }
+   ]
+  },
+  {
+   "n": 5,
+   "t": "ACCESS_SUPERUSER 权限面",
+   "c": "root",
+   "a": "按展开项的命中子项排查并消除异常环境",
+   "g": "ACCESS_SUPERUSER 权限面",
+   "b": "先展开本项查看命中子项与检测依据；记录路径/包名/属性值",
+   "s": "只处理你确认的异常；不确定时不要直接删除系统文件（可能变砖/丢数据）",
+   "v": "重扫，「ACCESS_SUPERUSER 权限面」不再命中即闭环",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 展开本项，读「命中」子项的具体依据"
+    },
+    {
+     "k": "note",
+     "x": "② 按依据在设置/应用/模块管理器中定位对应对象"
+    },
+    {
+     "k": "note",
+     "x": "③ 停用/卸载/恢复原厂后重启，回本应用复验"
+    }
+   ]
+  },
+  {
+   "n": 6,
+   "t": "已安装风险应用与组件",
+   "c": "root",
+   "a": "处理已安装的 Root / 隐藏 / 改机类应用（KernelSU、HMA、搞机助手、Termux 等）",
+   "g": "已安装风险应用与组件（KernelSU / HMA-OSS / 搞机助手 / Termux 等）",
+   "b": "记录应用列表与桌面快捷方式；先确认哪些是本人主动安装、日常还要用的（KernelSU 管理器、Termux）",
+   "s": "卸载 Root 管理器或隐藏工具会让依赖它的模块/隐藏功能失效；KernelSU 是 root 管理器、Termux 是终端，脚本不会自动卸载它们；不要误删系统应用",
+   "v": "重扫，「已安装风险应用与组件」不再命中即闭环；保留 KernelSU / Termux 时本条必然仍命中",
+   "st": [
+    {
+     "k": "exec",
+     "x": "pm list packages | grep -E 'frknkrc44.hma_oss|me.weishu.kernelsu|com.byyoung.setting|com.termux'"
+    },
+    {
+     "k": "note",
+     "x": "① 改机 / 隐藏类应用（可卸载）：搞机助手 com.byyoung.setting、HMA-OSS org.frknkrc44.hma_oss"
+    },
+    {
+     "k": "note",
+     "x": "若只需清理部分应用，可在确认时输入命令序号（如 2,3）只执行对应卸载"
+    },
+    {
+     "k": "exec",
+     "x": "pm uninstall --user 0 com.byyoung.setting"
+    },
+    {
+     "k": "exec",
+     "x": "pm uninstall --user 0 org.frknkrc44.hma_oss"
+    },
+    {
+     "k": "note",
+     "x": "② KernelSU（me.weishu.kernelsu）是 Root 管理器、Termux（com.termux）是终端：保留它们时本条会一直命中；确实不用了再手动卸载"
+    },
+    {
+     "k": "note",
+     "x": "③ 重启手机，回到本应用重新检测"
+    }
+   ]
+  },
+  {
+   "n": 7,
+   "t": "DEX 类加载路径审计",
+   "c": "root",
+   "a": "按展开项的命中子项排查并消除异常环境",
+   "g": "DEX 类加载路径审计",
+   "b": "先展开本项查看命中子项与检测依据；记录路径/包名/属性值",
+   "s": "只处理你确认的异常；不确定时不要直接删除系统文件（可能变砖/丢数据）",
+   "v": "重扫，「DEX 类加载路径审计」不再命中即闭环",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 展开本项，读「命中」子项的具体依据"
+    },
+    {
+     "k": "note",
+     "x": "② 按依据在设置/应用/模块管理器中定位对应对象"
+    },
+    {
+     "k": "note",
+     "x": "③ 停用/卸载/恢复原厂后重启，回本应用复验"
+    }
+   ]
+  },
+  {
+   "n": 8,
+   "t": "系统分区只读状态",
+   "c": "root",
+   "a": "按展开项的命中子项排查并消除异常环境",
+   "g": "系统分区只读状态",
+   "b": "先展开本项查看命中子项与检测依据；记录路径/包名/属性值",
+   "s": "只处理你确认的异常；不确定时不要直接删除系统文件（可能变砖/丢数据）",
+   "v": "重扫，「系统分区只读状态」不再命中即闭环",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 展开本项，读「命中」子项的具体依据"
+    },
+    {
+     "k": "note",
+     "x": "② 按依据在设置/应用/模块管理器中定位对应对象"
+    },
+    {
+     "k": "note",
+     "x": "③ 停用/卸载/恢复原厂后重启，回本应用复验"
+    }
+   ]
+  },
+  {
+   "n": 9,
+   "t": "进程能力集检测",
+   "c": "root",
+   "a": "按展开项的命中子项排查并消除异常环境",
+   "g": "进程能力集检测",
+   "b": "先展开本项查看命中子项与检测依据；记录路径/包名/属性值",
+   "s": "只处理你确认的异常；不确定时不要直接删除系统文件（可能变砖/丢数据）",
+   "v": "重扫，「进程能力集检测」不再命中即闭环",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 展开本项，读「命中」子项的具体依据"
+    },
+    {
+     "k": "note",
+     "x": "② 按依据在设置/应用/模块管理器中定位对应对象"
+    },
+    {
+     "k": "note",
+     "x": "③ 停用/卸载/恢复原厂后重启，回本应用复验"
+    }
+   ]
+  },
+  {
+   "n": 10,
+   "t": "/data/adb 访问控制",
+   "c": "root",
+   "a": "按展开项的命中子项排查并消除异常环境",
+   "g": "/data/adb 访问控制",
+   "b": "先展开本项查看命中子项与检测依据；记录路径/包名/属性值",
+   "s": "只处理你确认的异常；不确定时不要直接删除系统文件（可能变砖/丢数据）",
+   "v": "重扫，「/data/adb 访问控制」不再命中即闭环",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 展开本项，读「命中」子项的具体依据"
+    },
+    {
+     "k": "note",
+     "x": "② 按依据在设置/应用/模块管理器中定位对应对象"
+    },
+    {
+     "k": "note",
+     "x": "③ 停用/卸载/恢复原厂后重启，回本应用复验"
+    }
+   ]
+  },
+  {
+   "n": 11,
+   "t": "BusyBox 二进制扫描",
+   "c": "root",
+   "a": "按展开项的命中子项排查并消除异常环境",
+   "g": "BusyBox 二进制扫描",
+   "b": "先展开本项查看命中子项与检测依据；记录路径/包名/属性值",
+   "s": "只处理你确认的异常；不确定时不要直接删除系统文件（可能变砖/丢数据）",
+   "v": "重扫，「BusyBox 二进制扫描」不再命中即闭环",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 展开本项，读「命中」子项的具体依据"
+    },
+    {
+     "k": "note",
+     "x": "② 按依据在设置/应用/模块管理器中定位对应对象"
+    },
+    {
+     "k": "note",
+     "x": "③ 停用/卸载/恢复原厂后重启，回本应用复验"
+    }
+   ]
+  },
+  {
+   "n": 12,
+   "t": "临时目录多路访问探测",
+   "c": "root",
+   "a": "按展开项的命中子项排查并消除异常环境",
+   "g": "临时目录多路访问探测",
+   "b": "先展开本项查看命中子项与检测依据；记录路径/包名/属性值",
+   "s": "只处理你确认的异常；不确定时不要直接删除系统文件（可能变砖/丢数据）",
+   "v": "重扫，「临时目录多路访问探测」不再命中即闭环",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 展开本项，读「命中」子项的具体依据"
+    },
+    {
+     "k": "note",
+     "x": "② 按依据在设置/应用/模块管理器中定位对应对象"
+    },
+    {
+     "k": "note",
+     "x": "③ 停用/卸载/恢复原厂后重启，回本应用复验"
+    }
+   ]
+  },
+  {
+   "n": 13,
+   "t": "进程自身链接审计",
+   "c": "root",
+   "a": "按展开项的命中子项排查并消除异常环境",
+   "g": "进程自身链接审计",
+   "b": "先展开本项查看命中子项与检测依据；记录路径/包名/属性值",
+   "s": "只处理你确认的异常；不确定时不要直接删除系统文件（可能变砖/丢数据）",
+   "v": "重扫，「进程自身链接审计」不再命中即闭环",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 展开本项，读「命中」子项的具体依据"
+    },
+    {
+     "k": "note",
+     "x": "② 按依据在设置/应用/模块管理器中定位对应对象"
+    },
+    {
+     "k": "note",
+     "x": "③ 停用/卸载/恢复原厂后重启，回本应用复验"
+    }
+   ]
+  },
+  {
+   "n": 14,
+   "t": "OEM 解锁允许状态",
+   "c": "root",
+   "a": "按展开项的命中子项排查并消除异常环境",
+   "g": "OEM 解锁允许状态",
+   "b": "先展开本项查看命中子项与检测依据；记录路径/包名/属性值",
+   "s": "只处理你确认的异常；不确定时不要直接删除系统文件（可能变砖/丢数据）",
+   "v": "重扫，「OEM 解锁允许状态」不再命中即闭环",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 展开本项，读「命中」子项的具体依据"
+    },
+    {
+     "k": "note",
+     "x": "② 按依据在设置/应用/模块管理器中定位对应对象"
+    },
+    {
+     "k": "note",
+     "x": "③ 停用/卸载/恢复原厂后重启，回本应用复验"
+    }
+   ]
+  },
+  {
+   "n": 15,
+   "t": "init 服务属性痕迹",
+   "c": "root",
+   "a": "按展开项的命中子项排查并消除异常环境",
+   "g": "init 服务属性痕迹",
+   "b": "先展开本项查看命中子项与检测依据；记录路径/包名/属性值",
+   "s": "只处理你确认的异常；不确定时不要直接删除系统文件（可能变砖/丢数据）",
+   "v": "重扫，「init 服务属性痕迹」不再命中即闭环",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 展开本项，读「命中」子项的具体依据"
+    },
+    {
+     "k": "note",
+     "x": "② 按依据在设置/应用/模块管理器中定位对应对象"
+    },
+    {
+     "k": "note",
+     "x": "③ 停用/卸载/恢复原厂后重启，回本应用复验"
+    }
+   ]
+  },
+  {
+   "n": 16,
+   "t": "运行中进程列表泄露扫描",
+   "c": "root",
+   "a": "隐藏或结束 root 相关进程",
+   "g": "magiskd/ksud/其他 uid0 进程",
+   "b": "ps -A > /sdcard/tianshi_backup/ps_before.txt",
+   "s": "ksud/magiskd 是 root 本体，杀不死；只处理第三方进程，其余用隐藏",
+   "v": "重扫，该项变正常",
+   "st": [
+    {
+     "k": "exec",
+     "x": "ps -A | grep -iE 'magisk|ksud|apd|zygiskd|lspd|frida'"
+    },
+    {
+     "k": "manual",
+     "x": "[需填写对象] kill -9 <PID>   # 只针对 frida-server 等第三方"
+    },
+    {
+     "k": "note",
+     "x": "隐藏：Shamiko（默认隐藏进程）；susfs 的 SUS_PROC 规则"
+    }
+   ]
+  },
+  {
+   "n": 17,
+   "t": "系统目录可写性检测",
+   "c": "root",
+   "a": "按展开项的命中子项排查并消除异常环境",
+   "g": "系统目录可写性检测",
+   "b": "先展开本项查看命中子项与检测依据；记录路径/包名/属性值",
+   "s": "只处理你确认的异常；不确定时不要直接删除系统文件（可能变砖/丢数据）",
+   "v": "重扫，「系统目录可写性检测」不再命中即闭环",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 展开本项，读「命中」子项的具体依据"
+    },
+    {
+     "k": "note",
+     "x": "② 按依据在设置/应用/模块管理器中定位对应对象"
+    },
+    {
+     "k": "note",
+     "x": "③ 停用/卸载/恢复原厂后重启，回本应用复验"
+    }
+   ]
+  },
+  {
+   "n": 18,
+   "t": "/proc/self/fd 链接扫描",
+   "c": "root",
+   "a": "按展开项的命中子项排查并消除异常环境",
+   "g": "/proc/self/fd 链接扫描",
+   "b": "先展开本项查看命中子项与检测依据；记录路径/包名/属性值",
+   "s": "只处理你确认的异常；不确定时不要直接删除系统文件（可能变砖/丢数据）",
+   "v": "重扫，「/proc/self/fd 链接扫描」不再命中即闭环",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 展开本项，读「命中」子项的具体依据"
+    },
+    {
+     "k": "note",
+     "x": "② 按依据在设置/应用/模块管理器中定位对应对象"
+    },
+    {
+     "k": "note",
+     "x": "③ 停用/卸载/恢复原厂后重启，回本应用复验"
+    }
+   ]
+  },
+  {
+   "n": 19,
+   "t": "自身 cmdline 审计",
+   "c": "root",
+   "a": "按展开项的命中子项排查并消除异常环境",
+   "g": "自身 cmdline 审计",
+   "b": "先展开本项查看命中子项与检测依据；记录路径/包名/属性值",
+   "s": "只处理你确认的异常；不确定时不要直接删除系统文件（可能变砖/丢数据）",
+   "v": "重扫，「自身 cmdline 审计」不再命中即闭环",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 展开本项，读「命中」子项的具体依据"
+    },
+    {
+     "k": "note",
+     "x": "② 按依据在设置/应用/模块管理器中定位对应对象"
+    },
+    {
+     "k": "note",
+     "x": "③ 停用/卸载/恢复原厂后重启，回本应用复验"
+    }
+   ]
+  },
+  {
+   "n": 20,
+   "t": "父进程 cmdline 审计",
+   "c": "root",
+   "a": "按展开项的命中子项排查并消除异常环境",
+   "g": "父进程 cmdline 审计",
+   "b": "先展开本项查看命中子项与检测依据；记录路径/包名/属性值",
+   "s": "只处理你确认的异常；不确定时不要直接删除系统文件（可能变砖/丢数据）",
+   "v": "重扫，「父进程 cmdline 审计」不再命中即闭环",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 展开本项，读「命中」子项的具体依据"
+    },
+    {
+     "k": "note",
+     "x": "② 按依据在设置/应用/模块管理器中定位对应对象"
+    },
+    {
+     "k": "note",
+     "x": "③ 停用/卸载/恢复原厂后重启，回本应用复验"
+    }
+   ]
+  },
+  {
+   "n": 21,
+   "t": "/proc/net/unix 异常 socket",
+   "c": "root",
+   "a": "按展开项的命中子项排查并消除异常环境",
+   "g": "/proc/net/unix 异常 socket",
+   "b": "先展开本项查看命中子项与检测依据；记录路径/包名/属性值",
+   "s": "只处理你确认的异常；不确定时不要直接删除系统文件（可能变砖/丢数据）",
+   "v": "重扫，「/proc/net/unix 异常 socket」不再命中即闭环",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 展开本项，读「命中」子项的具体依据"
+    },
+    {
+     "k": "note",
+     "x": "② 按依据在设置/应用/模块管理器中定位对应对象"
+    },
+    {
+     "k": "note",
+     "x": "③ 停用/卸载/恢复原厂后重启，回本应用复验"
+    }
+   ]
+  },
+  {
+   "n": 22,
+   "t": "app_process 备份文件痕迹",
+   "c": "root",
+   "a": "按展开项的命中子项排查并消除异常环境",
+   "g": "app_process 备份文件痕迹",
+   "b": "先展开本项查看命中子项与检测依据；记录路径/包名/属性值",
+   "s": "只处理你确认的异常；不确定时不要直接删除系统文件（可能变砖/丢数据）",
+   "v": "重扫，「app_process 备份文件痕迹」不再命中即闭环",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 展开本项，读「命中」子项的具体依据"
+    },
+    {
+     "k": "note",
+     "x": "② 按依据在设置/应用/模块管理器中定位对应对象"
+    },
+    {
+     "k": "note",
+     "x": "③ 停用/卸载/恢复原厂后重启，回本应用复验"
+    }
+   ]
+  },
+  {
+   "n": 23,
+   "t": "进程权限与组异常",
+   "c": "root",
+   "a": "按展开项的命中子项排查并消除异常环境",
+   "g": "进程权限与组异常",
+   "b": "先展开本项查看命中子项与检测依据；记录路径/包名/属性值",
+   "s": "只处理你确认的异常；不确定时不要直接删除系统文件（可能变砖/丢数据）",
+   "v": "重扫，「进程权限与组异常」不再命中即闭环",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 展开本项，读「命中」子项的具体依据"
+    },
+    {
+     "k": "note",
+     "x": "② 按依据在设置/应用/模块管理器中定位对应对象"
+    },
+    {
+     "k": "note",
+     "x": "③ 停用/卸载/恢复原厂后重启，回本应用复验"
+    }
+   ]
+  },
+  {
+   "n": 24,
+   "t": "敏感路径访问边界探测",
+   "c": "root",
+   "a": "收紧 /data/local/tmp 等越界可读目录",
+   "g": "/data/local/tmp 等",
+   "b": "ls -la /data/local/tmp > /sdcard/tianshi_backup/local_tmp_before.txt 2>/dev/null",
+   "s": "不要 chmod 系统敏感目录（会影响 adb 等）；先只清理自己丢进去的文件",
+   "v": "重扫，该子项变正常",
+   "st": [
+    {
+     "k": "exec",
+     "x": "ls -la /data/local/tmp | head -20"
+    },
+    {
+     "k": "manual",
+     "x": "[需填写对象] rm -rf /data/local/tmp/<你的文件或目录>"
+    },
+    {
+     "k": "exec",
+     "x": "chmod 0700 /data/local/tmp   # 仅临时生效，重启会恢复；长期要模块脚本配合"
+    }
+   ]
+  },
+  {
+   "n": 25,
+   "t": "Seccomp 沙箱状态",
+   "c": "root",
+   "a": "按展开项的命中子项排查并消除异常环境",
+   "g": "Seccomp 沙箱状态",
+   "b": "先展开本项查看命中子项与检测依据；记录路径/包名/属性值",
+   "s": "只处理你确认的异常；不确定时不要直接删除系统文件（可能变砖/丢数据）",
+   "v": "重扫，「Seccomp 沙箱状态」不再命中即闭环",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 展开本项，读「命中」子项的具体依据"
+    },
+    {
+     "k": "note",
+     "x": "② 按依据在设置/应用/模块管理器中定位对应对象"
+    },
+    {
+     "k": "note",
+     "x": "③ 停用/卸载/恢复原厂后重启，回本应用复验"
+    }
+   ]
+  },
+  {
+   "n": 26,
+   "t": "ro.crypto.state 加密属性",
+   "c": "root",
+   "a": "按展开项的命中子项排查并消除异常环境",
+   "g": "ro.crypto.state 加密属性",
+   "b": "先展开本项查看命中子项与检测依据；记录路径/包名/属性值",
+   "s": "只处理你确认的异常；不确定时不要直接删除系统文件（可能变砖/丢数据）",
+   "v": "重扫，「ro.crypto.state 加密属性」不再命中即闭环",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 展开本项，读「命中」子项的具体依据"
+    },
+    {
+     "k": "note",
+     "x": "② 按依据在设置/应用/模块管理器中定位对应对象"
+    },
+    {
+     "k": "note",
+     "x": "③ 停用/卸载/恢复原厂后重启，回本应用复验"
+    }
+   ]
+  },
+  {
+   "n": 27,
+   "t": "内核命令行 (/proc/cmdline) 审计",
+   "c": "root",
+   "a": "内核命令行暴露出解锁/宽松参数 —— 刷回官方 boot 并重锁",
+   "g": "/proc/cmdline",
+   "b": "dd if=/dev/block/by-name/boot of=/sdcard/tianshi_backup/boot_before.img 2>/dev/null; cp /proc/cmdline /sdcard/tianshi_backup/cmdline_before.txt",
+   "s": "刷 boot 前必须确认分区名（ls /dev/block/by-name）和机型镜像完全一致，选错分区会变砖",
+   "v": "重扫，「内核命令行」变正常",
+   "st": [
+    {
+     "k": "exec",
+     "x": "cat /proc/cmdline"
+    },
+    {
+     "k": "note",
+     "x": "若含 androidboot.verifiedbootstate=orange / flash.locked=0：bootloader 已解锁"
+    },
+    {
+     "k": "note",
+     "x": "恢复：fastboot flash boot stock_boot.img && fastboot flashing lock（会清数据，先备份）"
+    }
+   ]
+  },
+  {
+   "n": 28,
+   "t": "/data/local/tmp 与 /dev 挂载类型",
+   "c": "root",
+   "a": "按展开项的命中子项排查并消除异常环境",
+   "g": "/data/local/tmp 与 /dev 挂载类型",
+   "b": "先展开本项查看命中子项与检测依据；记录路径/包名/属性值",
+   "s": "只处理你确认的异常；不确定时不要直接删除系统文件（可能变砖/丢数据）",
+   "v": "重扫，「/data/local/tmp 与 /dev 挂载类型」不再命中即闭环",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 展开本项，读「命中」子项的具体依据"
+    },
+    {
+     "k": "note",
+     "x": "② 按依据在设置/应用/模块管理器中定位对应对象"
+    },
+    {
+     "k": "note",
+     "x": "③ 停用/卸载/恢复原厂后重启，回本应用复验"
+    }
+   ]
+  },
+  {
+   "n": 29,
+   "t": "PTY / 调试设备节点",
+   "c": "root",
+   "a": "按展开项的命中子项排查并消除异常环境",
+   "g": "PTY / 调试设备节点",
+   "b": "先展开本项查看命中子项与检测依据；记录路径/包名/属性值",
+   "s": "只处理你确认的异常；不确定时不要直接删除系统文件（可能变砖/丢数据）",
+   "v": "重扫，「PTY / 调试设备节点」不再命中即闭环",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 展开本项，读「命中」子项的具体依据"
+    },
+    {
+     "k": "note",
+     "x": "② 按依据在设置/应用/模块管理器中定位对应对象"
+    },
+    {
+     "k": "note",
+     "x": "③ 停用/卸载/恢复原厂后重启，回本应用复验"
+    }
+   ]
+  },
+  {
+   "n": 30,
+   "t": "隐藏进程 / 进程组扫描",
+   "c": "root",
+   "a": "隐藏或结束 root 相关进程",
+   "g": "magiskd/ksud/其他 uid0 进程",
+   "b": "ps -A > /sdcard/tianshi_backup/ps_before.txt",
+   "s": "ksud/magiskd 是 root 本体，杀不死；只处理第三方进程，其余用隐藏",
+   "v": "重扫，该项变正常",
+   "st": [
+    {
+     "k": "exec",
+     "x": "ps -A | grep -iE 'magisk|ksud|apd|zygiskd|lspd|frida'"
+    },
+    {
+     "k": "manual",
+     "x": "[需填写对象] kill -9 <PID>   # 只针对 frida-server 等第三方"
+    },
+    {
+     "k": "note",
+     "x": "隐藏：Shamiko（默认隐藏进程）；susfs 的 SUS_PROC 规则"
+    }
+   ]
+  },
+  {
+   "n": 31,
+   "t": "Zygote启动环境与参数",
+   "c": "root",
+   "a": "按展开项的命中子项排查并消除异常环境",
+   "g": "Zygote启动环境与参数",
+   "b": "先展开本项查看命中子项与检测依据；记录路径/包名/属性值",
+   "s": "只处理你确认的异常；不确定时不要直接删除系统文件（可能变砖/丢数据）",
+   "v": "重扫，「Zygote启动环境与参数」不再命中即闭环",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 展开本项，读「命中」子项的具体依据"
+    },
+    {
+     "k": "note",
+     "x": "② 按依据在设置/应用/模块管理器中定位对应对象"
+    },
+    {
+     "k": "note",
+     "x": "③ 停用/卸载/恢复原厂后重启，回本应用复验"
+    }
+   ]
+  },
+  {
+   "n": 32,
+   "t": "app_zygote / WebView zygote进程链",
+   "c": "root",
+   "a": "按展开项的命中子项排查并消除异常环境",
+   "g": "app_zygote / WebView zygote进程链",
+   "b": "先展开本项查看命中子项与检测依据；记录路径/包名/属性值",
+   "s": "只处理你确认的异常；不确定时不要直接删除系统文件（可能变砖/丢数据）",
+   "v": "重扫，「app_zygote / WebView zygote进程链」不再命中即闭环",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 展开本项，读「命中」子项的具体依据"
+    },
+    {
+     "k": "note",
+     "x": "② 按依据在设置/应用/模块管理器中定位对应对象"
+    },
+    {
+     "k": "note",
+     "x": "③ 停用/卸载/恢复原厂后重启，回本应用复验"
+    }
+   ]
+  },
+  {
+   "n": 33,
+   "t": "Root特权进程 (uid0)审计",
+   "c": "root",
+   "a": "隐藏或结束 root 相关进程",
+   "g": "magiskd/ksud/其他 uid0 进程",
+   "b": "ps -A > /sdcard/tianshi_backup/ps_before.txt",
+   "s": "ksud/magiskd 是 root 本体，杀不死；只处理第三方进程，其余用隐藏",
+   "v": "重扫，该项变正常",
+   "st": [
+    {
+     "k": "exec",
+     "x": "ps -A | grep -iE 'magisk|ksud|apd|zygiskd|lspd|frida'"
+    },
+    {
+     "k": "manual",
+     "x": "[需填写对象] kill -9 <PID>   # 只针对 frida-server 等第三方"
+    },
+    {
+     "k": "note",
+     "x": "隐藏：Shamiko（默认隐藏进程）；susfs 的 SUS_PROC 规则"
+    }
+   ]
+  },
+  {
+   "n": 34,
+   "t": "SELinux access oracle探针",
+   "c": "root",
+   "a": "按展开项的命中子项排查并消除异常环境",
+   "g": "SELinux access oracle探针",
+   "b": "先展开本项查看命中子项与检测依据；记录路径/包名/属性值",
+   "s": "只处理你确认的异常；不确定时不要直接删除系统文件（可能变砖/丢数据）",
+   "v": "重扫，「SELinux access oracle探针」不再命中即闭环",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 展开本项，读「命中」子项的具体依据"
+    },
+    {
+     "k": "note",
+     "x": "② 按依据在设置/应用/模块管理器中定位对应对象"
+    },
+    {
+     "k": "note",
+     "x": "③ 停用/卸载/恢复原厂后重启，回本应用复验"
+    }
+   ]
+  },
+  {
+   "n": 35,
+   "t": "SELinux AVC审计通道",
+   "c": "root",
+   "a": "按展开项的命中子项排查并消除异常环境",
+   "g": "SELinux AVC审计通道",
+   "b": "先展开本项查看命中子项与检测依据；记录路径/包名/属性值",
+   "s": "只处理你确认的异常；不确定时不要直接删除系统文件（可能变砖/丢数据）",
+   "v": "重扫，「SELinux AVC审计通道」不再命中即闭环",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 展开本项，读「命中」子项的具体依据"
+    },
+    {
+     "k": "note",
+     "x": "② 按依据在设置/应用/模块管理器中定位对应对象"
+    },
+    {
+     "k": "note",
+     "x": "③ 停用/卸载/恢复原厂后重启，回本应用复验"
+    }
+   ]
+  },
+  {
+   "n": 36,
+   "t": "SELinux策略 /状态通道审计",
+   "c": "root",
+   "a": "按展开项的命中子项排查并消除异常环境",
+   "g": "SELinux策略 /状态通道审计",
+   "b": "先展开本项查看命中子项与检测依据；记录路径/包名/属性值",
+   "s": "只处理你确认的异常；不确定时不要直接删除系统文件（可能变砖/丢数据）",
+   "v": "重扫，「SELinux策略 /状态通道审计」不再命中即闭环",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 展开本项，读「命中」子项的具体依据"
+    },
+    {
+     "k": "note",
+     "x": "② 按依据在设置/应用/模块管理器中定位对应对象"
+    },
+    {
+     "k": "note",
+     "x": "③ 停用/卸载/恢复原厂后重启，回本应用复验"
+    }
+   ]
+  },
+  {
+   "n": 37,
+   "t": "mountinfo多路视图漂移",
+   "c": "root",
+   "a": "按展开项的命中子项排查并消除异常环境",
+   "g": "mountinfo多路视图漂移",
+   "b": "先展开本项查看命中子项与检测依据；记录路径/包名/属性值",
+   "s": "只处理你确认的异常；不确定时不要直接删除系统文件（可能变砖/丢数据）",
+   "v": "重扫，「mountinfo多路视图漂移」不再命中即闭环",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 展开本项，读「命中」子项的具体依据"
+    },
+    {
+     "k": "note",
+     "x": "② 按依据在设置/应用/模块管理器中定位对应对象"
+    },
+    {
+     "k": "note",
+     "x": "③ 停用/卸载/恢复原厂后重启，回本应用复验"
+    }
+   ]
+  },
+  {
+   "n": 38,
+   "t": "应用 UID身份一致性",
+   "c": "root",
+   "a": "按展开项的命中子项排查并消除异常环境",
+   "g": "应用 UID身份一致性",
+   "b": "先展开本项查看命中子项与检测依据；记录路径/包名/属性值",
+   "s": "只处理你确认的异常；不确定时不要直接删除系统文件（可能变砖/丢数据）",
+   "v": "重扫，「应用 UID身份一致性」不再命中即闭环",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 展开本项，读「命中」子项的具体依据"
+    },
+    {
+     "k": "note",
+     "x": "② 按依据在设置/应用/模块管理器中定位对应对象"
+    },
+    {
+     "k": "note",
+     "x": "③ 停用/卸载/恢复原厂后重启，回本应用复验"
+    }
+   ]
+  },
+  {
+   "n": 39,
+   "t": "boot 分区设备节点审计",
+   "c": "root",
+   "a": "普通应用能读到 boot 分区节点 —— 收紧权限或隐藏",
+   "g": "/dev/block/by-name/boot、init_boot",
+   "b": "ls -la /dev/block/by-name/ > /sdcard/tianshi_backup/devblock_before.txt",
+   "s": "不要 chmod 系统 /dev 节点，容易系统异常；优先隐藏",
+   "v": "重扫，「boot 分区设备节点审计」变正常",
+   "st": [
+    {
+     "k": "exec",
+     "x": "ls -la /dev/block/by-name/boot /dev/block/by-name/init_boot 2>/dev/null"
+    },
+    {
+     "k": "note",
+     "x": "隐藏：susfs 的 SUS_PATH 规则加 /dev/block/by-name/boot"
+    },
+    {
+     "k": "note",
+     "x": "或：KernelSU → 隐藏应用 只对本应用生效"
+    }
+   ]
+  },
+  {
+   "n": 40,
+   "t": "boot 配置 (/proc/bootconfig) 审计",
+   "c": "root",
+   "a": "bootconfig 暴露解锁/校验关闭 —— 清参数并刷回官方 boot",
+   "g": "/proc/bootconfig",
+   "b": "cat /proc/bootconfig > /sdcard/tianshi_backup/bootconfig_before.txt 2>/dev/null",
+   "s": "bootconfig 是只读的；只能改 boot.img 的 bootconfig 参数后重刷，刷前确认机型",
+   "v": "重扫，「boot 配置」变正常",
+   "st": [
+    {
+     "k": "exec",
+     "x": "cat /proc/bootconfig | grep -E 'verifiedbootstate|flash.locked|selinux'"
+    },
+    {
+     "k": "note",
+     "x": "重新生成 boot.img 时去掉 androidboot.verifiedbootstate=orange / androidboot.flash.locked=0"
+    },
+    {
+     "k": "note",
+     "x": "或直接用原厂 boot.img 刷入"
+    }
+   ]
+  },
+  {
+   "n": 41,
+   "t": "boot 阶段 ramdisk 目录残留",
+   "c": "root",
+   "a": "清理 ramdisk 阶段残留目录",
+   "g": "/debug_ramdisk、/sbin/.magisk 等",
+   "b": "ls -la /debug_ramdisk /sbin/.magisk > /sdcard/tianshi_backup/ramdisk_before.txt 2>/dev/null",
+   "s": "这些目录里可能有 root 方案开机必需的二进制，删之前 ls 看清楚；建议先只隐藏不删",
+   "v": "重扫，「boot 阶段 ramdisk 目录残留」变正常；只有空的标准 /debug_ramdisk 目录时属系统自带目录/误报，不会变正常",
+   "st": [
+    {
+     "k": "exec",
+     "x": "ls -la /debug_ramdisk /debug_ramdisk/magisk /sbin/.magisk /first_stage_ramdisk /mnt/virtual 2>/dev/null"
+    },
+    {
+     "k": "note",
+     "x": "若只有空的 /debug_ramdisk（无 magisk 等文件）：这是系统标准目录，删不掉也不该删，属误报"
+    },
+    {
+     "k": "note",
+     "x": "若存在 /debug_ramdisk/magisk 或 /sbin/.magisk：先确认不是当前 root 方案必需，再 rm -rf 对应目录（脚本不自动执行）"
+    },
+    {
+     "k": "note",
+     "x": "隐藏方向：susfs 的 SUS_PATH 规则加 /debug_ramdisk /sbin/.magisk"
+    }
+   ]
+  },
+  {
+   "n": 42,
+   "t": "隐藏框架挂载点 (/data/adb)",
+   "c": "root",
+   "a": "/data/adb 目录暴露 —— 隐藏或清掉不需要的模块",
+   "g": "/data/adb、/data/adb/modules",
+   "b": "ls -la /data/adb /data/adb/modules > /sdcard/tianshi_backup/data_adb_before.txt 2>/dev/null",
+   "s": "/data/adb 是 KernelSU/Magisk 数据目录，删了会丢 root 与全部模块；先只隐藏",
+   "v": "重扫，「隐藏框架挂载点」变正常",
+   "st": [
+    {
+     "k": "exec",
+     "x": "ls -la /data/adb /data/adb/modules 2>/dev/null"
+    },
+    {
+     "k": "note",
+     "x": "隐藏：susfs 的 SUS_PATH 规则加 /data/adb；或 KernelSU → 隐藏应用 把本应用隐藏"
+    },
+    {
+     "k": "note",
+     "x": "真的不要的模块：rm -rf /data/adb/modules/<模块id> 然后重启"
+    }
+   ]
+  },
+  {
+   "n": 43,
+   "t": "系统分区 overlay 挂载审计",
+   "c": "root",
+   "a": "关闭对 /system 等分区做 overlay 覆盖的模块",
+   "g": "/system、/vendor、/product 上的 overlay",
+   "b": "cp /proc/self/mountinfo /sdcard/tianshi_backup/mountinfo_before.txt",
+   "s": "umount /system 会把当前会话弄乱；推荐在管理器里关模块后重启",
+   "v": "重扫，「系统分区 overlay 挂载审计」变正常",
+   "st": [
+    {
+     "k": "exec",
+     "x": "grep overlay /proc/self/mountinfo | grep -E ' /(system|vendor|product|odm|system_ext)'"
+    },
+    {
+     "k": "note",
+     "x": "关闭模块：管理器 → 模块 → 关闭对应模块 → 重启；或 susfs 的 SUS_MAP 隐藏该挂载"
+    }
+   ]
+  },
+  {
+   "n": 44,
+   "t": "可疑挂载源名称",
+   "c": "root",
+   "a": "隐藏 mountinfo 里的 magisk/kernelsu 挂载源",
+   "g": "/proc/self/mountinfo 源字段",
+   "b": "cp /proc/self/mountinfo /sdcard/tianshi_backup/mountinfo_before.txt",
+   "s": "不要 umount 系统分区本身；只针对名字带 root 框架的挂载",
+   "v": "重扫，「可疑挂载源名称」变正常",
+   "st": [
+    {
+     "k": "exec",
+     "x": "grep -iE 'magisk|kernelsu|ksu|susfs|apatch|zygisk' /proc/self/mountinfo | head"
+    },
+    {
+     "k": "note",
+     "x": "隐藏：susfs 的 SUS_MAP（重定向 mountinfo 源名）+ SUS_PATH；或 Shamiko"
+    }
+   ]
+  },
+  {
+   "n": 45,
+   "t": "bind 挂载入侵系统目录",
+   "c": "root",
+   "a": "卸载 bind 进系统目录的挂载",
+   "g": "挂到 /system、/vendor 等下的 bind 挂载",
+   "b": "cp /proc/self/mountinfo /sdcard/tianshi_backup/mountinfo_before.txt",
+   "s": "先确认挂载点不是系统正常用途（如 apex、oem 动态分区）；只卸载可疑项",
+   "v": "重扫，「bind 挂载入侵系统目录」变正常",
+   "st": [
+    {
+     "k": "exec",
+     "x": "grep -E ' /(system|vendor|product|odm|system_ext)' /proc/self/mountinfo | head -30"
+    },
+    {
+     "k": "manual",
+     "x": "[需填写对象] umount <挂载点>   # 逐个卸载可疑挂载，重启后恢复则去关模块"
+    }
+   ]
+  },
+  {
+   "n": 46,
+   "t": "隐藏挂载点残留目录",
+   "c": "root",
+   "a": "清理隐藏工具挂载点残留目录",
+   "g": "/dev/.magisk、/sbin/.magisk、/cache/.magisk、/data/magisk",
+   "b": "ls -la /dev/.magisk /sbin/.magisk /cache/.magisk /data/magisk > /sdcard/tianshi_backup/hide_mounts_before.txt 2>/dev/null",
+   "s": "先确认这些目录不是 root 方案正在用的（ls 看下）；不确定就只隐藏不删",
+   "v": "重扫，「隐藏挂载点残留目录」变正常",
+   "st": [
+    {
+     "k": "exec",
+     "x": "ls -la /dev/.magisk /sbin/.magisk /cache/.magisk /data/magisk 2>/dev/null"
+    },
+    {
+     "k": "exec",
+     "x": "rm -rf /dev/.magisk /sbin/.magisk /cache/.magisk /data/magisk 2>/dev/null   # 确认后执行"
+    },
+    {
+     "k": "note",
+     "x": "它是开机重新生成的，会反弹：要长期生效得改模块脚本或开 susfs 隐藏"
+    }
+   ]
+  },
+  {
+   "n": 47,
+   "t": "可疑进程名 (ps -A 扫描)",
+   "c": "root",
+   "a": "结束/隐藏可疑 root 进程",
+   "g": "ps 中的 magiskd/ksud/apd/zygiskd/frida-server 等",
+   "b": "ps -A > /sdcard/tianshi_backup/ps_before.txt",
+   "s": "magiskd/ksud 是 root 方案本体，杀了会自动重启；先只处理 frida-server 这类第三方进程",
+   "v": "重扫，「可疑进程名」变正常",
+   "st": [
+    {
+     "k": "exec",
+     "x": "ps -A | grep -iE 'magisk|ksud|apd|zygiskd|lspd|frida|susfs'"
+    },
+    {
+     "k": "manual",
+     "x": "[需填写对象] kill -9 <PID>   # 只对 frida-server 等第三方进程；ksud/magiskd 杀不死"
+    },
+    {
+     "k": "note",
+     "x": "隐藏：susfs 的 SUS_PROC 规则 + Shamiko；或 KernelSU → 隐藏应用"
+    }
+   ]
+  },
+  {
+   "n": 48,
+   "t": "进程 cmdline 关键词扫描 (/proc)",
+   "c": "root",
+   "a": "隐藏 /proc/*/cmdline 里的 root 关键词",
+   "g": "/proc/<pid>/cmdline",
+   "b": "ls /proc > /sdcard/tianshi_backup/proc_list_before.txt",
+   "s": "不要杀掉系统进程；隐藏优先，杀进程只针对 frida 等第三方",
+   "v": "重扫，「进程 cmdline 关键词扫描」变正常",
+   "st": [
+    {
+     "k": "manual",
+     "x": "[需填写对象] for p in /proc/[0-9]*; do c=$(tr '\\0' ' ' < $p/cmdline 2>/dev/null); echo \"$c\" | grep -qiE 'magisk|ksu|frida|zygisk' && echo \"$p: $c\"; done"
+    },
+    {
+     "k": "note",
+     "x": "隐藏：susfs 的 SUS_PROC 隐藏进程名；或 Shamiko（默认隐藏进程）"
+    }
+   ]
+  },
+  {
+   "n": 49,
+   "t": "vbmeta avb_version 改写 (avb=2.0)",
+   "c": "root",
+   "a": "把被模块硬编码的 vbmeta avb_version 还原为 1.3",
+   "g": "ro.boot.vbmeta.avb_version / ro.boot.avb_version",
+   "b": "getprop ro.boot.vbmeta.avb_version > /sdcard/tianshi_backup/avb_before.txt",
+   "s": "改的是 ro.boot.* 启动属性；真正的 AVB 状态由启动链决定，改属性只解决本条",
+   "v": "重扫，「vbmeta avb_version 改写 (avb=2.0)」变正常",
+   "st": [
+    {
+     "k": "exec",
+     "x": "getprop ro.boot.vbmeta.avb_version; getprop ro.boot.avb_version"
+    },
+    {
+     "k": "exec",
+     "x": "grep -rl avb_version /data/adb/modules /data/adb/service.d 2>/dev/null"
+    },
+    {
+     "k": "exec",
+     "x": "su -c resetprop -n ro.boot.vbmeta.avb_version 1.3"
+    },
+    {
+     "k": "note",
+     "x": "持久化：把问题模块 system.prop / hash.sh 里的 2.0 改成 1.3 或注释后重启"
+    }
+   ]
+  },
+  {
+   "n": 50,
+   "t": "ro.secureboot.lockstate 解锁残留",
+   "c": "root",
+   "a": "把 ro.secureboot.lockstate 还原为 locked",
+   "g": "ro.secureboot.lockstate=unlocked",
+   "b": "getprop ro.secureboot.lockstate > /sdcard/tianshi_backup/lockstate_before.txt",
+   "s": "该属性是厂商 ROM 的解锁状态痕；若 BL 真实解锁，改属性只是表面，真回锁需刷回官方镜像并重新 lock",
+   "v": "重扫，「ro.secureboot.lockstate 解锁残留」变正常",
+   "st": [
+    {
+     "k": "exec",
+     "x": "getprop ro.secureboot.lockstate"
+    },
+    {
+     "k": "exec",
+     "x": "su -c resetprop ro.secureboot.lockstate locked"
+    },
+    {
+     "k": "note",
+     "x": "持久化：放到 /data/adb/service.d/ 的早期脚本里 resetprop -n"
+    }
+   ]
+  },
+  {
+   "n": 51,
+   "t": "属性区文件布局审计 (/dev/__properties__)",
+   "c": "root",
+   "a": "避免 resetprop 持久化写入，消除属性区空洞痕迹",
+   "g": "/dev/__properties__ 布局",
+   "b": "ls -la /dev/__properties__ > /sdcard/tianshi_backup/propdir_before.txt 2>/dev/null",
+   "s": "普通应用通常读不到该目录；能读到且异常时先确认不是 ROM 原生布局",
+   "v": "重扫，「属性区文件布局审计 (/dev/__properties__)」变正常",
+   "st": [
+    {
+     "k": "exec",
+     "x": "ls -la /dev/__properties__ 2>/dev/null | head -30"
+    },
+    {
+     "k": "note",
+     "x": "用重置属性工具一次性写入（不要每个属性单独 -p 持久化），或改用系统原生属性文件"
+    },
+    {
+     "k": "note",
+     "x": "resetprop 类脚本放 /data/adb/service.d/ 但不要持久化，重启后由内核重新初始化属性区"
+    },
+    {
+     "k": "note",
+     "x": "模块脚本需自行确认目标与回退方式（放入 /data/adb/service.d 并赋可执行权限后重启）"
+    }
+   ]
+  },
+  {
+   "n": 52,
+   "t": "挂载组 ID 连续性 (挂载间隙)",
+   "c": "root",
+   "a": "换/更新元模块或 root 管理器，消除挂载间隙",
+   "g": "mountinfo shared 组 ID / peer-group 引用",
+   "b": "cat /proc/self/mountinfo > /sdcard/tianshi_backup/mountinfo_before.txt",
+   "s": "少数 ROM 原生即如此：先确认未 root 时是否同样存在；改元模块前保留可用恢复方式",
+   "v": "重扫，「挂载组 ID 连续性 (挂载间隙)」变正常",
+   "st": [
+    {
+     "k": "exec",
+     "x": "cat /proc/self/mountinfo | awk '{print $0}' | head -40   # 看 shared:/master:/propagate_from: 字段"
+    },
+    {
+     "k": "note",
+     "x": "Magisk 系：换 Magisk Alpha；KernelSU/APatch：更新管理器并重新修补，或换元模块（Hybrid-Mount / NoMount）"
+    },
+    {
+     "k": "note",
+     "x": "减少带 bind 挂载的模块；Zygisk 实现模块策略设为「仅还原挂载」后重启复测"
+    }
+   ]
+  },
+  {
+   "n": 53,
+   "t": "/data/local/tmp 元数据异常族 (属主/inode/权限)",
+   "c": "root",
+   "a": "恢复 /data/local/tmp 属主属组 shell:shell、权限 771",
+   "g": "/data/local/tmp",
+   "b": "ls -ld /data/local/tmp > /sdcard/tianshi_backup/tmp_before.txt",
+   "s": "属主/权限改回即可；inode>10000 是目录被删除重建的痕迹，普通 chmod/chown 消不掉",
+   "v": "重扫，「/data/local/tmp 元数据异常族 (属主/inode/权限)」变正常",
+   "st": [
+    {
+     "k": "exec",
+     "x": "ls -ld /data/local/tmp; stat /data/local/tmp"
+    },
+    {
+     "k": "exec",
+     "x": "su -c chown shell:shell /data/local/tmp"
+    },
+    {
+     "k": "exec",
+     "x": "su -c chmod 771 /data/local/tmp"
+    },
+    {
+     "k": "note",
+     "x": "inode 偏高：恢复出厂，或用内核级隐藏/Inode-Hijacker 把 inode 伪装成 <1000"
+    },
+    {
+     "k": "exec",
+     "x": "su -c restorecon -RF /data/local/tmp   # 修完权限后恢复 SELinux context"
+    }
+   ]
+  },
+  {
+   "n": 54,
+   "t": "KernelSU loop 设备 (jbd2 / ext4)",
+   "c": "root",
+   "a": "更新 KernelSU 管理器并重新修补，消除 loop 设备挂载",
+   "g": "/proc/fs/jbd2 的 loop*-8 + /proc/fs/ext4/<dev>",
+   "b": "ls /proc/fs/jbd2 /proc/fs/ext4 > /sdcard/tianshi_backup/jbd2_before.txt 2>/dev/null",
+   "s": "普通应用通常读不到 /proc/fs；能读到且双命中时按原判据为 KSU loop 特征",
+   "v": "重扫，「KernelSU loop 设备 (jbd2 / ext4)」变正常",
+   "st": [
+    {
+     "k": "exec",
+     "x": "ls /proc/fs/jbd2 /proc/fs/ext4 2>/dev/null"
+    },
+    {
+     "k": "note",
+     "x": "更新 KernelSU 管理器并重新修补 boot；或关闭/更换元模块（如 Hybrid-Mount）后重启复测"
+    }
+   ]
+  },
+  {
+   "n": 55,
+   "t": "系统分区异常可执行文件 (adb / fastboot)",
+   "c": "root",
+   "a": "用 PathMask/SUSFS 隐藏或刷回官方包",
+   "g": "/system/bin/adb、/system/bin/fastboot",
+   "b": "ls -l /system/bin/adb /system/bin/fastboot > /sdcard/tianshi_backup/adb_before.txt 2>/dev/null",
+   "s": "常见于小米官改包；不要直接删系统文件（还可能是只读/overlay），优先隐藏或刷官方固件",
+   "v": "重扫，「系统分区异常可执行文件 (adb / fastboot)」变正常",
+   "st": [
+    {
+     "k": "exec",
+     "x": "ls -l /system/bin/adb /system/bin/fastboot 2>/dev/null"
+    },
+    {
+     "k": "note",
+     "x": "用 PathMask/SUSFS 的路径隐藏规则隐藏这两个文件；或在模块里卸载对应挂载"
+    },
+    {
+     "k": "note",
+     "x": "根治：刷回官方 ROM 后重测"
+    }
+   ]
+  },
+  {
+   "n": 56,
+   "t": "高危文件路径清单",
+   "c": "root",
+   "a": "清理高危文件/外挂残留路径",
+   "g": "高危路径 68 条清单",
+   "b": "mkdir -p /sdcard/tianshi_backup/files; ls -la 命中路径 > /sdcard/tianshi_backup/files_before.txt 2>/dev/null",
+   "s": "只删确认是外挂/作弊/残留的文件与目录；不确定的先 mv 到备份目录再复测，不要删系统路径",
+   "v": "重扫，「高危文件路径清单」变正常",
+   "st": [
+    {
+     "k": "note",
+     "x": "以展开命中详情里的路径为准，逐条确认后："
+    },
+    {
+     "k": "manual",
+     "x": "[需填写对象] su -c mv /data/local/tmp/<命中项> /sdcard/tianshi_backup/files/ 2>/dev/null"
+    },
+    {
+     "k": "manual",
+     "x": "[需填写对象] su -c rm -rf /data/local/tmp/<确认是外挂的项>"
+    },
+    {
+     "k": "note",
+     "x": "根目录 .sh 脚本同样确认后移走；卸载对应作弊/外挂应用并重启复测"
+    }
+   ]
+  },
+  {
+   "n": 57,
+   "t": "跨进程 SELinux 上下文可读性 (app-root-domain-trace)",
+   "c": "root",
+   "a": "开启 AVC 日志欺骗 / 隔离防护，收紧跨进程上下文可读性",
+   "g": "/proc/<pid>/attr/current",
+   "b": "cat /proc/self/attr/current > /sdcard/tianshi_backup/context_before.txt",
+   "s": "这是 SELinux 审计通道的问题；普通应用能读别人上下文即为异常",
+   "v": "重扫，「跨进程 SELinux 上下文可读性 (app-root-domain-trace)」变正常",
+   "st": [
+    {
+     "k": "note",
+     "x": "KernelSU：管理器设置打开「AVC 日志欺骗」；KSU·LKM：刷入 PathMask 并开启「隔离防护 procguard」"
+    },
+    {
+     "k": "note",
+     "x": "或升级 root 管理器到最新 CI 并重启；APatch 可用 SELinux_Hook.kpm 系列"
+    },
+    {
+     "k": "manual",
+     "x": "[仅说明] 重启后复测"
+    }
+   ]
+  },
+  {
+   "n": 58,
+   "t": "Getppid / Seccomp 进程状态异常 (免解特征)",
+   "c": "root",
+   "a": "改用正常启动镜像修补模式（LKM/GKI），避免免解/越狱模式",
+   "g": "PPid>5000 或 /proc/self/status Seccomp=0",
+   "b": "cat /proc/self/status | grep -E 'PPid|Seccomp' > /sdcard/tianshi_backup/status_before.txt",
+   "s": "免解（越狱）模式本身无隐藏方案；需重新以标准方式修补 boot/init_boot 并重启",
+   "v": "重扫，「Getppid / Seccomp 进程状态异常 (免解特征)」变正常",
+   "st": [
+    {
+     "k": "exec",
+     "x": "cat /proc/self/status | grep -E 'PPid|Seccomp'"
+    },
+    {
+     "k": "exec",
+     "x": "ps -A -o PID,PPID,NAME | grep -E 'zygote|tianshi'"
+    },
+    {
+     "k": "note",
+     "x": "KernelSU/APatch：用管理器重新修补官方 boot/init_boot（LKM/GKI 模式）并刷入，重启复测"
+    },
+    {
+     "k": "note",
+     "x": "不要使用免解/越狱模式；Seccomp 需要在正常 app 进程下保持为 2"
+    },
+    {
+     "k": "note",
+     "x": "若 Seccomp=2 且父进程是系统 zygote64（/system/bin/app_process64）：多半是 zygote 被重启过导致 PID>5000 的误报，重启设备后再测"
+    }
+   ]
+  },
+  {
+   "n": 59,
+   "t": "KSU 侧信道时延比 (newfstatat / statx)",
+   "c": "root",
+   "a": "更新 KernelSU / 换标准修补模式，削弱 newfstatat 侧信道",
+   "g": "newfstatat : statx 时延比 > 1.2",
+   "b": "uname -a > /sdcard/tianshi_backup/ksu_timing_before.txt 2>/dev/null",
+   "s": "侧信道是内核态行为，普通清理无效；需更新 KernelSU 管理器并重新修补（LKM/GKI）；操作前保留可用恢复方式",
+   "v": "重扫，「KSU 侧信道时延比 (newfstatat / statx)」变正常",
+   "st": [
+    {
+     "k": "note",
+     "x": "更新 KernelSU 管理器到最新 CI → 重新修补 boot/init_boot（LKM 或 GKI）→ 重启后再测"
+    },
+    {
+     "k": "note",
+     "x": "APatch 系：加载 NoHello.kpm 并加入排除列表；KPatch-Next 更新到 0.13.5-2"
+    },
+    {
+     "k": "note",
+     "x": "该检测为概率性（不稳定），可多测几次；数值接近 1.2 时以多次结果为准"
+    }
+   ]
+  },
+  {
+   "n": 60,
+   "t": "App Zygote 预加载域探测 (app_zygote)",
+   "c": "root",
+   "a": "确认 App Zygote 域是否被隐藏框架限制/篡改",
+   "g": "app_zygote 域的 SELinux context / selinuxfs / 属性区可读性",
+   "b": "无需备份（本项只读探测）",
+   "s": "本项在 app_zygote 域采集信号，若域内可读 /dev/__properties__ 或 /proc/1/attr/current，说明该域权限被放大或隐藏框架未生效——按可疑记录即可",
+   "v": "重扫，「App Zygote 预加载域探测 (app_zygote)」变正常",
+   "st": [
+    {
+     "k": "note",
+     "x": "检查应用是否被 HMA/LSPosed 等隐藏框架限制 zygote 权限"
+    },
+    {
+     "k": "note",
+     "x": "在 HMA-OSS 里对本应用关闭「限制 zygote 权限」，或取消模块作用域；重启后复测"
+    }
+   ]
+  },
+  {
+   "n": 61,
+   "t": "启动链 · cmdline 可读性",
+   "c": "root",
+   "a": "把启动链属性/节点恢复到官方锁定状态并复核",
+   "g": "启动链 · cmdline 可读性（ro.boot.* / cmdline / bootconfig / device-tree / by-name 分区节点）",
+   "b": "先备份原始属性：getprop > /sdcard/tianshi_backup/getprop_before.txt；记录当前 bootloader 状态",
+   "s": "修改启动链可能变砖；普通用户优先通过「刷回官方 boot.img / 恢复官方系统」或关闭改机模块解决，不要手改分区",
+   "v": "重扫，「启动链 · cmdline 可读性」不再命中",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 确认是否解锁了 Bootloader / 刷了第三方内核或改机模块（本项命中通常来自这些）"
+    },
+    {
+     "k": "note",
+     "x": "② 在 Root 管理器里关闭相关模块并重启；或刷回官方 boot / vbmeta"
+    },
+    {
+     "k": "note",
+     "x": "③ 有 root 时可临时用 resetprop 恢复属性，但重启后可能回弹——根治要卸载改机模块"
+    },
+    {
+     "k": "note",
+     "x": "④ 回本应用重扫复验"
+    }
+   ]
+  },
+  {
+   "n": 62,
+   "t": "启动链 · cmdline selinux",
+   "c": "root",
+   "a": "把启动链属性/节点恢复到官方锁定状态并复核",
+   "g": "启动链 · cmdline selinux（ro.boot.* / cmdline / bootconfig / device-tree / by-name 分区节点）",
+   "b": "先备份原始属性：getprop > /sdcard/tianshi_backup/getprop_before.txt；记录当前 bootloader 状态",
+   "s": "修改启动链可能变砖；普通用户优先通过「刷回官方 boot.img / 恢复官方系统」或关闭改机模块解决，不要手改分区",
+   "v": "重扫，「启动链 · cmdline selinux」不再命中",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 确认是否解锁了 Bootloader / 刷了第三方内核或改机模块（本项命中通常来自这些）"
+    },
+    {
+     "k": "note",
+     "x": "② 在 Root 管理器里关闭相关模块并重启；或刷回官方 boot / vbmeta"
+    },
+    {
+     "k": "note",
+     "x": "③ 有 root 时可临时用 resetprop 恢复属性，但重启后可能回弹——根治要卸载改机模块"
+    },
+    {
+     "k": "note",
+     "x": "④ 回本应用重扫复验"
+    }
+   ]
+  },
+  {
+   "n": 63,
+   "t": "启动链 · cmdline verifiedbootstate",
+   "c": "root",
+   "a": "把启动链属性/节点恢复到官方锁定状态并复核",
+   "g": "启动链 · cmdline verifiedbootstate（ro.boot.* / cmdline / bootconfig / device-tree / by-name 分区节点）",
+   "b": "先备份原始属性：getprop > /sdcard/tianshi_backup/getprop_before.txt；记录当前 bootloader 状态",
+   "s": "修改启动链可能变砖；普通用户优先通过「刷回官方 boot.img / 恢复官方系统」或关闭改机模块解决，不要手改分区",
+   "v": "重扫，「启动链 · cmdline verifiedbootstate」不再命中",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 确认是否解锁了 Bootloader / 刷了第三方内核或改机模块（本项命中通常来自这些）"
+    },
+    {
+     "k": "note",
+     "x": "② 在 Root 管理器里关闭相关模块并重启；或刷回官方 boot / vbmeta"
+    },
+    {
+     "k": "note",
+     "x": "③ 有 root 时可临时用 resetprop 恢复属性，但重启后可能回弹——根治要卸载改机模块"
+    },
+    {
+     "k": "note",
+     "x": "④ 回本应用重扫复验"
+    }
+   ]
+  },
+  {
+   "n": 64,
+   "t": "启动链 · cmdline flash.locked",
+   "c": "root",
+   "a": "把启动链属性/节点恢复到官方锁定状态并复核",
+   "g": "启动链 · cmdline flash.locked（ro.boot.* / cmdline / bootconfig / device-tree / by-name 分区节点）",
+   "b": "先备份原始属性：getprop > /sdcard/tianshi_backup/getprop_before.txt；记录当前 bootloader 状态",
+   "s": "修改启动链可能变砖；普通用户优先通过「刷回官方 boot.img / 恢复官方系统」或关闭改机模块解决，不要手改分区",
+   "v": "重扫，「启动链 · cmdline flash.locked」不再命中",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 确认是否解锁了 Bootloader / 刷了第三方内核或改机模块（本项命中通常来自这些）"
+    },
+    {
+     "k": "note",
+     "x": "② 在 Root 管理器里关闭相关模块并重启；或刷回官方 boot / vbmeta"
+    },
+    {
+     "k": "note",
+     "x": "③ 有 root 时可临时用 resetprop 恢复属性，但重启后可能回弹——根治要卸载改机模块"
+    },
+    {
+     "k": "note",
+     "x": "④ 回本应用重扫复验"
+    }
+   ]
+  },
+  {
+   "n": 65,
+   "t": "启动链 · cmdline debuggable",
+   "c": "root",
+   "a": "把启动链属性/节点恢复到官方锁定状态并复核",
+   "g": "启动链 · cmdline debuggable（ro.boot.* / cmdline / bootconfig / device-tree / by-name 分区节点）",
+   "b": "先备份原始属性：getprop > /sdcard/tianshi_backup/getprop_before.txt；记录当前 bootloader 状态",
+   "s": "修改启动链可能变砖；普通用户优先通过「刷回官方 boot.img / 恢复官方系统」或关闭改机模块解决，不要手改分区",
+   "v": "重扫，「启动链 · cmdline debuggable」不再命中",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 确认是否解锁了 Bootloader / 刷了第三方内核或改机模块（本项命中通常来自这些）"
+    },
+    {
+     "k": "note",
+     "x": "② 在 Root 管理器里关闭相关模块并重启；或刷回官方 boot / vbmeta"
+    },
+    {
+     "k": "note",
+     "x": "③ 有 root 时可临时用 resetprop 恢复属性，但重启后可能回弹——根治要卸载改机模块"
+    },
+    {
+     "k": "note",
+     "x": "④ 回本应用重扫复验"
+    }
+   ]
+  },
+  {
+   "n": 66,
+   "t": "启动链 · /proc/bootconfig",
+   "c": "root",
+   "a": "把启动链属性/节点恢复到官方锁定状态并复核",
+   "g": "启动链 · /proc/bootconfig（ro.boot.* / cmdline / bootconfig / device-tree / by-name 分区节点）",
+   "b": "先备份原始属性：getprop > /sdcard/tianshi_backup/getprop_before.txt；记录当前 bootloader 状态",
+   "s": "修改启动链可能变砖；普通用户优先通过「刷回官方 boot.img / 恢复官方系统」或关闭改机模块解决，不要手改分区",
+   "v": "重扫，「启动链 · /proc/bootconfig」不再命中",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 确认是否解锁了 Bootloader / 刷了第三方内核或改机模块（本项命中通常来自这些）"
+    },
+    {
+     "k": "note",
+     "x": "② 在 Root 管理器里关闭相关模块并重启；或刷回官方 boot / vbmeta"
+    },
+    {
+     "k": "note",
+     "x": "③ 有 root 时可临时用 resetprop 恢复属性，但重启后可能回弹——根治要卸载改机模块"
+    },
+    {
+     "k": "note",
+     "x": "④ 回本应用重扫复验"
+    }
+   ]
+  },
+  {
+   "n": 67,
+   "t": "启动链 · device-tree model",
+   "c": "root",
+   "a": "把启动链属性/节点恢复到官方锁定状态并复核",
+   "g": "启动链 · device-tree model（ro.boot.* / cmdline / bootconfig / device-tree / by-name 分区节点）",
+   "b": "先备份原始属性：getprop > /sdcard/tianshi_backup/getprop_before.txt；记录当前 bootloader 状态",
+   "s": "修改启动链可能变砖；普通用户优先通过「刷回官方 boot.img / 恢复官方系统」或关闭改机模块解决，不要手改分区",
+   "v": "重扫，「启动链 · device-tree model」不再命中",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 确认是否解锁了 Bootloader / 刷了第三方内核或改机模块（本项命中通常来自这些）"
+    },
+    {
+     "k": "note",
+     "x": "② 在 Root 管理器里关闭相关模块并重启；或刷回官方 boot / vbmeta"
+    },
+    {
+     "k": "note",
+     "x": "③ 有 root 时可临时用 resetprop 恢复属性，但重启后可能回弹——根治要卸载改机模块"
+    },
+    {
+     "k": "note",
+     "x": "④ 回本应用重扫复验"
+    }
+   ]
+  },
+  {
+   "n": 68,
+   "t": "启动链 · device-tree compatible",
+   "c": "root",
+   "a": "把启动链属性/节点恢复到官方锁定状态并复核",
+   "g": "启动链 · device-tree compatible（ro.boot.* / cmdline / bootconfig / device-tree / by-name 分区节点）",
+   "b": "先备份原始属性：getprop > /sdcard/tianshi_backup/getprop_before.txt；记录当前 bootloader 状态",
+   "s": "修改启动链可能变砖；普通用户优先通过「刷回官方 boot.img / 恢复官方系统」或关闭改机模块解决，不要手改分区",
+   "v": "重扫，「启动链 · device-tree compatible」不再命中",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 确认是否解锁了 Bootloader / 刷了第三方内核或改机模块（本项命中通常来自这些）"
+    },
+    {
+     "k": "note",
+     "x": "② 在 Root 管理器里关闭相关模块并重启；或刷回官方 boot / vbmeta"
+    },
+    {
+     "k": "note",
+     "x": "③ 有 root 时可临时用 resetprop 恢复属性，但重启后可能回弹——根治要卸载改机模块"
+    },
+    {
+     "k": "note",
+     "x": "④ 回本应用重扫复验"
+    }
+   ]
+  },
+  {
+   "n": 69,
+   "t": "启动链 · device-tree firmware/android",
+   "c": "root",
+   "a": "把启动链属性/节点恢复到官方锁定状态并复核",
+   "g": "启动链 · device-tree firmware/android（ro.boot.* / cmdline / bootconfig / device-tree / by-name 分区节点）",
+   "b": "先备份原始属性：getprop > /sdcard/tianshi_backup/getprop_before.txt；记录当前 bootloader 状态",
+   "s": "修改启动链可能变砖；普通用户优先通过「刷回官方 boot.img / 恢复官方系统」或关闭改机模块解决，不要手改分区",
+   "v": "重扫，「启动链 · device-tree firmware/android」不再命中",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 确认是否解锁了 Bootloader / 刷了第三方内核或改机模块（本项命中通常来自这些）"
+    },
+    {
+     "k": "note",
+     "x": "② 在 Root 管理器里关闭相关模块并重启；或刷回官方 boot / vbmeta"
+    },
+    {
+     "k": "note",
+     "x": "③ 有 root 时可临时用 resetprop 恢复属性，但重启后可能回弹——根治要卸载改机模块"
+    },
+    {
+     "k": "note",
+     "x": "④ 回本应用重扫复验"
+    }
+   ]
+  },
+  {
+   "n": 70,
+   "t": "启动链 · 分区节点 boot_a",
+   "c": "root",
+   "a": "把启动链属性/节点恢复到官方锁定状态并复核",
+   "g": "启动链 · 分区节点 boot_a（ro.boot.* / cmdline / bootconfig / device-tree / by-name 分区节点）",
+   "b": "先备份原始属性：getprop > /sdcard/tianshi_backup/getprop_before.txt；记录当前 bootloader 状态",
+   "s": "修改启动链可能变砖；普通用户优先通过「刷回官方 boot.img / 恢复官方系统」或关闭改机模块解决，不要手改分区",
+   "v": "重扫，「启动链 · 分区节点 boot_a」不再命中",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 确认是否解锁了 Bootloader / 刷了第三方内核或改机模块（本项命中通常来自这些）"
+    },
+    {
+     "k": "note",
+     "x": "② 在 Root 管理器里关闭相关模块并重启；或刷回官方 boot / vbmeta"
+    },
+    {
+     "k": "note",
+     "x": "③ 有 root 时可临时用 resetprop 恢复属性，但重启后可能回弹——根治要卸载改机模块"
+    },
+    {
+     "k": "note",
+     "x": "④ 回本应用重扫复验"
+    }
+   ]
+  },
+  {
+   "n": 71,
+   "t": "启动链 · 分区节点 init_boot_a",
+   "c": "root",
+   "a": "把启动链属性/节点恢复到官方锁定状态并复核",
+   "g": "启动链 · 分区节点 init_boot_a（ro.boot.* / cmdline / bootconfig / device-tree / by-name 分区节点）",
+   "b": "先备份原始属性：getprop > /sdcard/tianshi_backup/getprop_before.txt；记录当前 bootloader 状态",
+   "s": "修改启动链可能变砖；普通用户优先通过「刷回官方 boot.img / 恢复官方系统」或关闭改机模块解决，不要手改分区",
+   "v": "重扫，「启动链 · 分区节点 init_boot_a」不再命中",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 确认是否解锁了 Bootloader / 刷了第三方内核或改机模块（本项命中通常来自这些）"
+    },
+    {
+     "k": "note",
+     "x": "② 在 Root 管理器里关闭相关模块并重启；或刷回官方 boot / vbmeta"
+    },
+    {
+     "k": "note",
+     "x": "③ 有 root 时可临时用 resetprop 恢复属性，但重启后可能回弹——根治要卸载改机模块"
+    },
+    {
+     "k": "note",
+     "x": "④ 回本应用重扫复验"
+    }
+   ]
+  },
+  {
+   "n": 72,
+   "t": "启动链 · 分区节点 vendor_boot_a",
+   "c": "root",
+   "a": "把启动链属性/节点恢复到官方锁定状态并复核",
+   "g": "启动链 · 分区节点 vendor_boot_a（ro.boot.* / cmdline / bootconfig / device-tree / by-name 分区节点）",
+   "b": "先备份原始属性：getprop > /sdcard/tianshi_backup/getprop_before.txt；记录当前 bootloader 状态",
+   "s": "修改启动链可能变砖；普通用户优先通过「刷回官方 boot.img / 恢复官方系统」或关闭改机模块解决，不要手改分区",
+   "v": "重扫，「启动链 · 分区节点 vendor_boot_a」不再命中",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 确认是否解锁了 Bootloader / 刷了第三方内核或改机模块（本项命中通常来自这些）"
+    },
+    {
+     "k": "note",
+     "x": "② 在 Root 管理器里关闭相关模块并重启；或刷回官方 boot / vbmeta"
+    },
+    {
+     "k": "note",
+     "x": "③ 有 root 时可临时用 resetprop 恢复属性，但重启后可能回弹——根治要卸载改机模块"
+    },
+    {
+     "k": "note",
+     "x": "④ 回本应用重扫复验"
+    }
+   ]
+  },
+  {
+   "n": 73,
+   "t": "启动链 · 分区节点 dtbo_a",
+   "c": "root",
+   "a": "把启动链属性/节点恢复到官方锁定状态并复核",
+   "g": "启动链 · 分区节点 dtbo_a（ro.boot.* / cmdline / bootconfig / device-tree / by-name 分区节点）",
+   "b": "先备份原始属性：getprop > /sdcard/tianshi_backup/getprop_before.txt；记录当前 bootloader 状态",
+   "s": "修改启动链可能变砖；普通用户优先通过「刷回官方 boot.img / 恢复官方系统」或关闭改机模块解决，不要手改分区",
+   "v": "重扫，「启动链 · 分区节点 dtbo_a」不再命中",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 确认是否解锁了 Bootloader / 刷了第三方内核或改机模块（本项命中通常来自这些）"
+    },
+    {
+     "k": "note",
+     "x": "② 在 Root 管理器里关闭相关模块并重启；或刷回官方 boot / vbmeta"
+    },
+    {
+     "k": "note",
+     "x": "③ 有 root 时可临时用 resetprop 恢复属性，但重启后可能回弹——根治要卸载改机模块"
+    },
+    {
+     "k": "note",
+     "x": "④ 回本应用重扫复验"
+    }
+   ]
+  },
+  {
+   "n": 74,
+   "t": "启动链 · 分区节点 vbmeta_a",
+   "c": "root",
+   "a": "把启动链属性/节点恢复到官方锁定状态并复核",
+   "g": "启动链 · 分区节点 vbmeta_a（ro.boot.* / cmdline / bootconfig / device-tree / by-name 分区节点）",
+   "b": "先备份原始属性：getprop > /sdcard/tianshi_backup/getprop_before.txt；记录当前 bootloader 状态",
+   "s": "修改启动链可能变砖；普通用户优先通过「刷回官方 boot.img / 恢复官方系统」或关闭改机模块解决，不要手改分区",
+   "v": "重扫，「启动链 · 分区节点 vbmeta_a」不再命中",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 确认是否解锁了 Bootloader / 刷了第三方内核或改机模块（本项命中通常来自这些）"
+    },
+    {
+     "k": "note",
+     "x": "② 在 Root 管理器里关闭相关模块并重启；或刷回官方 boot / vbmeta"
+    },
+    {
+     "k": "note",
+     "x": "③ 有 root 时可临时用 resetprop 恢复属性，但重启后可能回弹——根治要卸载改机模块"
+    },
+    {
+     "k": "note",
+     "x": "④ 回本应用重扫复验"
+    }
+   ]
+  },
+  {
+   "n": 75,
+   "t": "启动链 · 分区节点 vbmeta_system_a",
+   "c": "root",
+   "a": "把启动链属性/节点恢复到官方锁定状态并复核",
+   "g": "启动链 · 分区节点 vbmeta_system_a（ro.boot.* / cmdline / bootconfig / device-tree / by-name 分区节点）",
+   "b": "先备份原始属性：getprop > /sdcard/tianshi_backup/getprop_before.txt；记录当前 bootloader 状态",
+   "s": "修改启动链可能变砖；普通用户优先通过「刷回官方 boot.img / 恢复官方系统」或关闭改机模块解决，不要手改分区",
+   "v": "重扫，「启动链 · 分区节点 vbmeta_system_a」不再命中",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 确认是否解锁了 Bootloader / 刷了第三方内核或改机模块（本项命中通常来自这些）"
+    },
+    {
+     "k": "note",
+     "x": "② 在 Root 管理器里关闭相关模块并重启；或刷回官方 boot / vbmeta"
+    },
+    {
+     "k": "note",
+     "x": "③ 有 root 时可临时用 resetprop 恢复属性，但重启后可能回弹——根治要卸载改机模块"
+    },
+    {
+     "k": "note",
+     "x": "④ 回本应用重扫复验"
+    }
+   ]
+  },
+  {
+   "n": 76,
+   "t": "启动链 · 分区节点 recovery_a",
+   "c": "root",
+   "a": "把启动链属性/节点恢复到官方锁定状态并复核",
+   "g": "启动链 · 分区节点 recovery_a（ro.boot.* / cmdline / bootconfig / device-tree / by-name 分区节点）",
+   "b": "先备份原始属性：getprop > /sdcard/tianshi_backup/getprop_before.txt；记录当前 bootloader 状态",
+   "s": "修改启动链可能变砖；普通用户优先通过「刷回官方 boot.img / 恢复官方系统」或关闭改机模块解决，不要手改分区",
+   "v": "重扫，「启动链 · 分区节点 recovery_a」不再命中",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 确认是否解锁了 Bootloader / 刷了第三方内核或改机模块（本项命中通常来自这些）"
+    },
+    {
+     "k": "note",
+     "x": "② 在 Root 管理器里关闭相关模块并重启；或刷回官方 boot / vbmeta"
+    },
+    {
+     "k": "note",
+     "x": "③ 有 root 时可临时用 resetprop 恢复属性，但重启后可能回弹——根治要卸载改机模块"
+    },
+    {
+     "k": "note",
+     "x": "④ 回本应用重扫复验"
+    }
+   ]
+  },
+  {
+   "n": 77,
+   "t": "启动链 · 分区节点 super",
+   "c": "root",
+   "a": "把启动链属性/节点恢复到官方锁定状态并复核",
+   "g": "启动链 · 分区节点 super（ro.boot.* / cmdline / bootconfig / device-tree / by-name 分区节点）",
+   "b": "先备份原始属性：getprop > /sdcard/tianshi_backup/getprop_before.txt；记录当前 bootloader 状态",
+   "s": "修改启动链可能变砖；普通用户优先通过「刷回官方 boot.img / 恢复官方系统」或关闭改机模块解决，不要手改分区",
+   "v": "重扫，「启动链 · 分区节点 super」不再命中",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 确认是否解锁了 Bootloader / 刷了第三方内核或改机模块（本项命中通常来自这些）"
+    },
+    {
+     "k": "note",
+     "x": "② 在 Root 管理器里关闭相关模块并重启；或刷回官方 boot / vbmeta"
+    },
+    {
+     "k": "note",
+     "x": "③ 有 root 时可临时用 resetprop 恢复属性，但重启后可能回弹——根治要卸载改机模块"
+    },
+    {
+     "k": "note",
+     "x": "④ 回本应用重扫复验"
+    }
+   ]
+  },
+  {
+   "n": 78,
+   "t": "启动链 · 分区节点 misc",
+   "c": "root",
+   "a": "把启动链属性/节点恢复到官方锁定状态并复核",
+   "g": "启动链 · 分区节点 misc（ro.boot.* / cmdline / bootconfig / device-tree / by-name 分区节点）",
+   "b": "先备份原始属性：getprop > /sdcard/tianshi_backup/getprop_before.txt；记录当前 bootloader 状态",
+   "s": "修改启动链可能变砖；普通用户优先通过「刷回官方 boot.img / 恢复官方系统」或关闭改机模块解决，不要手改分区",
+   "v": "重扫，「启动链 · 分区节点 misc」不再命中",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 确认是否解锁了 Bootloader / 刷了第三方内核或改机模块（本项命中通常来自这些）"
+    },
+    {
+     "k": "note",
+     "x": "② 在 Root 管理器里关闭相关模块并重启；或刷回官方 boot / vbmeta"
+    },
+    {
+     "k": "note",
+     "x": "③ 有 root 时可临时用 resetprop 恢复属性，但重启后可能回弹——根治要卸载改机模块"
+    },
+    {
+     "k": "note",
+     "x": "④ 回本应用重扫复验"
+    }
+   ]
+  },
+  {
+   "n": 79,
+   "t": "环境模块 · Shamiko",
+   "c": "root",
+   "a": "停用/移除环境模块 Shamiko，清理残留后重启复验",
+   "g": "环境模块 · Shamiko（模块文件 / 进程 / 挂载 / 属性 / /data/local/tmp 残留）",
+   "b": "先截图当前模块列表与作用域；不要直接删除 /data/adb/modules 下目录，在管理器里停用/移除更安全",
+   "s": "关闭 Shamiko 可能让依赖它的隐藏/改机功能失效；确认不是系统组件后操作",
+   "v": "重扫，「环境模块 · Shamiko」不再命中",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 打开 Root 管理器（Magisk / KernelSU / APatch）→ 模块，找到 Shamiko 对应模块"
+    },
+    {
+     "k": "note",
+     "x": "② 关闭/停用（或移除后重启）；只对本应用关闭作用域也可以先试"
+    },
+    {
+     "k": "note",
+     "x": "③ 清理 /data/local/tmp 下同名残留文件与 /data/adb 下残留目录（先备份）"
+    },
+    {
+     "k": "note",
+     "x": "④ 重启后回本应用重扫复验"
+    }
+   ]
+  },
+  {
+   "n": 80,
+   "t": "环境模块 · OhMyKeymint",
+   "c": "root",
+   "a": "停用 TEE KeyMint 模拟模块 OhMyKeymint，清理 keybox 残留",
+   "g": "环境模块 · OhMyKeymint（/data/local/tmp/keybox-check*、/data/adb/modules/ohmykeymint）",
+   "b": "先截图/记下当前模块列表与 keybox 配置；保留原厂 keybox 备份（如有）",
+   "s": "停用后 TEE/KeyAttestation 相关结果会回到真机状态（可能其它 TEE 项转红）；keybox 改动可能不可逆，先备份",
+   "v": "重扫，「环境模块 · OhMyKeymint」不再命中，同时 TEE 密钥项恢复为真机结果",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 打开 Root 管理器（Magisk / KernelSU / APatch）→ 模块，找到 OhMyKeymint 相关模块"
+    },
+    {
+     "k": "note",
+     "x": "② 关闭/移除该模块，重启手机（或仅对本应用关闭作用域）"
+    },
+    {
+     "k": "note",
+     "x": "③ 清理 /data/local/tmp 下的 keybox-check* 等残留：rm -f /data/local/tmp/keybox-check*"
+    },
+    {
+     "k": "note",
+     "x": "④ 如仍命中：删除 /data/adb/tricky_store/keybox.xml 或恢复原厂 keybox 后重启"
+    }
+   ]
+  },
+  {
+   "n": 81,
+   "t": "环境模块 · HMA (隐藏应用)",
+   "c": "root",
+   "a": "取消 HMA-OSS 对本应用的隐藏/作用域，清理 hma 残留",
+   "g": "环境模块 · HMA (隐藏应用)（/data/local/tmp/hma_*、/data/local/tmp/embedded_hma.zip）",
+   "b": "先在 HMA-OSS 里截图当前隐藏列表与模板规则，便于恢复",
+   "s": "HMA 取消对本应用的隐藏后，其它隐藏应用也可能暴露；只对本应用生效即可",
+   "v": "重扫，「环境模块 · HMA (隐藏应用)」不再命中",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 打开 HMA-OSS → 应用管理 → 找到本应用（Angel 检测）→ 取消隐藏 / 从模板中移除，或关闭 HMA 模块"
+    },
+    {
+     "k": "note",
+     "x": "② 重启手机后回到本应用重扫"
+    },
+    {
+     "k": "note",
+     "x": "③ 如只是临时文件残留：rm -f /data/local/tmp/hma_* /data/local/tmp/embedded_hma.zip /data/local/tmp/xb_update_hma_tee"
+    }
+   ]
+  },
+  {
+   "n": 82,
+   "t": "环境模块 · APatch",
+   "c": "root",
+   "a": "停用/移除环境模块 APatch，清理残留后重启复验",
+   "g": "环境模块 · APatch（模块文件 / 进程 / 挂载 / 属性 / /data/local/tmp 残留）",
+   "b": "先截图当前模块列表与作用域；不要直接删除 /data/adb/modules 下目录，在管理器里停用/移除更安全",
+   "s": "关闭 APatch 可能让依赖它的隐藏/改机功能失效；确认不是系统组件后操作",
+   "v": "重扫，「环境模块 · APatch」不再命中",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 打开 Root 管理器（Magisk / KernelSU / APatch）→ 模块，找到 APatch 对应模块"
+    },
+    {
+     "k": "note",
+     "x": "② 关闭/停用（或移除后重启）；只对本应用关闭作用域也可以先试"
+    },
+    {
+     "k": "note",
+     "x": "③ 清理 /data/local/tmp 下同名残留文件与 /data/adb 下残留目录（先备份）"
+    },
+    {
+     "k": "note",
+     "x": "④ 重启后回本应用重扫复验"
+    }
+   ]
+  },
+  {
+   "n": 83,
+   "t": "环境模块 · KernelSU",
+   "c": "root",
+   "a": "停用/移除环境模块 KernelSU，清理残留后重启复验",
+   "g": "环境模块 · KernelSU（模块文件 / 进程 / 挂载 / 属性 / /data/local/tmp 残留）",
+   "b": "先截图当前模块列表与作用域；不要直接删除 /data/adb/modules 下目录，在管理器里停用/移除更安全",
+   "s": "关闭 KernelSU 可能让依赖它的隐藏/改机功能失效；确认不是系统组件后操作",
+   "v": "重扫，「环境模块 · KernelSU」不再命中",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 打开 Root 管理器（Magisk / KernelSU / APatch）→ 模块，找到 KernelSU 对应模块"
+    },
+    {
+     "k": "note",
+     "x": "② 关闭/停用（或移除后重启）；只对本应用关闭作用域也可以先试"
+    },
+    {
+     "k": "note",
+     "x": "③ 清理 /data/local/tmp 下同名残留文件与 /data/adb 下残留目录（先备份）"
+    },
+    {
+     "k": "note",
+     "x": "④ 重启后回本应用重扫复验"
+    }
+   ]
+  },
+  {
+   "n": 84,
+   "t": "环境模块 · Magisk",
+   "c": "root",
+   "a": "停用/移除环境模块 Magisk，清理残留后重启复验",
+   "g": "环境模块 · Magisk（模块文件 / 进程 / 挂载 / 属性 / /data/local/tmp 残留）",
+   "b": "先截图当前模块列表与作用域；不要直接删除 /data/adb/modules 下目录，在管理器里停用/移除更安全",
+   "s": "关闭 Magisk 可能让依赖它的隐藏/改机功能失效；确认不是系统组件后操作",
+   "v": "重扫，「环境模块 · Magisk」不再命中",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 打开 Root 管理器（Magisk / KernelSU / APatch）→ 模块，找到 Magisk 对应模块"
+    },
+    {
+     "k": "note",
+     "x": "② 关闭/停用（或移除后重启）；只对本应用关闭作用域也可以先试"
+    },
+    {
+     "k": "note",
+     "x": "③ 清理 /data/local/tmp 下同名残留文件与 /data/adb 下残留目录（先备份）"
+    },
+    {
+     "k": "note",
+     "x": "④ 重启后回本应用重扫复验"
+    }
+   ]
+  },
+  {
+   "n": 85,
+   "t": "环境模块 · 版本不是最新",
+   "c": "root",
+   "a": "把偏旧的环境模块 / 模块管理器更新到最新版（纯模块版本需你在 Root 管理器里核对）",
+   "g": "模块管理器/环境应用版本（KernelSU、HMA-OSS、Scene、Termux、LSPosed、Magisk 等，与 2026-12-28 最新版快照比对）；纯模块 module.prop（非 root 沙箱不可读）",
+   "b": "先记录当前版本（本应用结果明细里有已安装版本与最新版）；从官方发布页核对后再更新，更新前备份模块配置",
+   "s": "更新模块或管理器可能改变隐藏/注入行为、影响兼容性；只从官方渠道下载，不要用第三方改包；本应用只做无 root 检测，不会也不能申请 root",
+   "v": "重扫，「环境模块 · 版本不是最新」不再命中（只剩不可读模块的说明时表示无法在无 root 下确认）",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 打开对应管理器/应用（如 Scene、KernelSU、HMA-OSS、LSPosed）的关于/检查更新页，或到官方发布页下载最新版安装"
+    },
+    {
+     "k": "note",
+     "x": "② 纯模块（ZygiskNext、Shamiko、OhMyKeymint 等）的 module.prop 在非 root 下不可读；请在 Root 管理器 → 模块里核对版本并更新后重启"
+    },
+    {
+     "k": "note",
+     "x": "③ 更新后重启设备，回本应用重新检测（本应用不会自动重扫，需划掉后台重进）"
+    }
+   ]
+  },
+  {
+   "n": 86,
+   "t": "反外挂 · 安装包重打包痕迹",
+   "c": "root",
+   "a": "卸载重打包/被注入的安装包，从官方渠道重装",
+   "g": "本应用 APK sourceDir / /lspatch/ 映射 / 签名摘要",
+   "b": "记录当前包名与签名（展开项里有 SHA-256），先备份应用数据（如能导出）",
+   "s": "重装会丢数据；确认安装包来自官方/正规应用商店",
+   "v": "重扫，「反外挂 · 安装包重打包痕迹」中不再出现 /lspatch/ 等异常",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 设置 → 应用 → 找到本应用 → 卸载（或卸载 LSPatch/重打包版）"
+    },
+    {
+     "k": "note",
+     "x": "② 从官方渠道重新安装原版 APK/应用商店版本"
+    },
+    {
+     "k": "note",
+     "x": "③ 用 adb shell pm path <包名> 确认路径在 /data/app/ 下，再回本应用复验"
+    }
+   ]
+  },
+  {
+   "n": 87,
+   "t": "which su",
+   "c": "root",
+   "a": "按展开项的命中子项排查并消除异常环境",
+   "g": "which su",
+   "b": "先展开本项查看命中子项与检测依据；记录路径/包名/属性值",
+   "s": "只处理你确认的异常；不确定时不要直接删除系统文件（可能变砖/丢数据）",
+   "v": "重扫，「which su」不再命中即闭环",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 展开本项，读「命中」子项的具体依据"
+    },
+    {
+     "k": "note",
+     "x": "② 按依据在设置/应用/模块管理器中定位对应对象"
+    },
+    {
+     "k": "note",
+     "x": "③ 停用/卸载/恢复原厂后重启，回本应用复验"
+    }
+   ]
+  },
+  {
+   "n": 88,
+   "t": "危险/隐藏应用名单",
+   "c": "root",
+   "a": "按展开项的命中子项排查并消除异常环境",
+   "g": "危险/隐藏应用名单",
+   "b": "先展开本项查看命中子项与检测依据；记录路径/包名/属性值",
+   "s": "只处理你确认的异常；不确定时不要直接删除系统文件（可能变砖/丢数据）",
+   "v": "重扫，「危险/隐藏应用名单」不再命中即闭环",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 展开本项，读「命中」子项的具体依据"
+    },
+    {
+     "k": "note",
+     "x": "② 按依据在设置/应用/模块管理器中定位对应对象"
+    },
+    {
+     "k": "note",
+     "x": "③ 停用/卸载/恢复原厂后重启，回本应用复验"
+    }
+   ]
+  },
+  {
+   "n": 89,
+   "t": "调试器附加",
+   "c": "root",
+   "a": "按展开项的命中子项排查并消除异常环境",
+   "g": "调试器附加",
+   "b": "先展开本项查看命中子项与检测依据；记录路径/包名/属性值",
+   "s": "只处理你确认的异常；不确定时不要直接删除系统文件（可能变砖/丢数据）",
+   "v": "重扫，「调试器附加」不再命中即闭环",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 展开本项，读「命中」子项的具体依据"
+    },
+    {
+     "k": "note",
+     "x": "② 按依据在设置/应用/模块管理器中定位对应对象"
+    },
+    {
+     "k": "note",
+     "x": "③ 停用/卸载/恢复原厂后重启，回本应用复验"
+    }
+   ]
+  },
+  {
+   "n": 90,
+   "t": "Appium 自动化端口 4723",
+   "c": "root",
+   "a": "按展开项的命中子项排查并消除异常环境",
+   "g": "Appium 自动化端口 4723",
+   "b": "先展开本项查看命中子项与检测依据；记录路径/包名/属性值",
+   "s": "只处理你确认的异常；不确定时不要直接删除系统文件（可能变砖/丢数据）",
+   "v": "重扫，「Appium 自动化端口 4723」不再命中即闭环",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 展开本项，读「命中」子项的具体依据"
+    },
+    {
+     "k": "note",
+     "x": "② 按依据在设置/应用/模块管理器中定位对应对象"
+    },
+    {
+     "k": "note",
+     "x": "③ 停用/卸载/恢复原厂后重启，回本应用复验"
+    }
+   ]
+  },
+  {
+   "n": 91,
+   "t": "memfd JIT 大堆",
+   "c": "root",
+   "a": "按展开项的命中子项排查并消除异常环境",
+   "g": "memfd JIT 大堆",
+   "b": "先展开本项查看命中子项与检测依据；记录路径/包名/属性值",
+   "s": "只处理你确认的异常；不确定时不要直接删除系统文件（可能变砖/丢数据）",
+   "v": "重扫，「memfd JIT 大堆」不再命中即闭环",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 展开本项，读「命中」子项的具体依据"
+    },
+    {
+     "k": "note",
+     "x": "② 按依据在设置/应用/模块管理器中定位对应对象"
+    },
+    {
+     "k": "note",
+     "x": "③ 停用/卸载/恢复原厂后重启，回本应用复验"
+    }
+   ]
+  },
+  {
+   "n": 92,
+   "t": "ADB 调试端口 5037",
+   "c": "root",
+   "a": "按展开项的命中子项排查并消除异常环境",
+   "g": "ADB 调试端口 5037",
+   "b": "先展开本项查看命中子项与检测依据；记录路径/包名/属性值",
+   "s": "只处理你确认的异常；不确定时不要直接删除系统文件（可能变砖/丢数据）",
+   "v": "重扫，「ADB 调试端口 5037」不再命中即闭环",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 展开本项，读「命中」子项的具体依据"
+    },
+    {
+     "k": "note",
+     "x": "② 按依据在设置/应用/模块管理器中定位对应对象"
+    },
+    {
+     "k": "note",
+     "x": "③ 停用/卸载/恢复原厂后重启，回本应用复验"
+    }
+   ]
+  },
+  {
+   "n": 93,
+   "t": "非系统 sock 监听",
+   "c": "root",
+   "a": "按展开项的命中子项排查并消除异常环境",
+   "g": "非系统 sock 监听",
+   "b": "先展开本项查看命中子项与检测依据；记录路径/包名/属性值",
+   "s": "只处理你确认的异常；不确定时不要直接删除系统文件（可能变砖/丢数据）",
+   "v": "重扫，「非系统 sock 监听」不再命中即闭环",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 展开本项，读「命中」子项的具体依据"
+    },
+    {
+     "k": "note",
+     "x": "② 按依据在设置/应用/模块管理器中定位对应对象"
+    },
+    {
+     "k": "note",
+     "x": "③ 停用/卸载/恢复原厂后重启，回本应用复验"
+    }
+   ]
+  },
+  {
+   "n": 94,
+   "t": "系统可执行目录扫描",
+   "c": "root",
+   "a": "清理系统可执行目录里的可疑二进制",
+   "g": "/system/bin、/system/xbin、/sbin 中的 root 二进制",
+   "b": "ls -la /system/bin /system/xbin > /sdcard/tianshi_backup/sysbin_before.txt 2>/dev/null",
+   "s": "先确认不是系统自带（对比官方 /system 列表）；删前备份",
+   "v": "重扫，该项变正常",
+   "st": [
+    {
+     "k": "exec",
+     "x": "ls /system/bin /system/xbin /sbin | grep -iE 'su$|magisk|ksu|busybox|frida'"
+    },
+    {
+     "k": "manual",
+     "x": "[需填写对象] mount -o rw,remount / 2>/dev/null; cp -a <文件> /sdcard/tianshi_backup/; rm -f <文件>"
+    }
+   ]
+  },
+  {
+   "n": 95,
+   "t": "本地调试端口与监听表",
+   "c": "root",
+   "a": "关掉本地调试端口/Frida server",
+   "g": "127.0.0.1:<port> 监听与 unix socket",
+   "b": "cat /proc/net/tcp /proc/net/unix > /sdcard/tianshi_backup/net_before.txt 2>/dev/null",
+   "s": "先确认端口对应哪个进程（ss -ltnp 或 /proc/net/tcp 的 inode），不要乱杀系统服务",
+   "v": "重扫，该项变正常",
+   "st": [
+    {
+     "k": "exec",
+     "x": "ps -A -o PID,NAME,ARGS | grep -iE 'frida|syshelper'"
+    },
+    {
+     "k": "exec",
+     "x": "ss -ltn 2>/dev/null | grep -E '27042|27043'"
+    },
+    {
+     "k": "note",
+     "x": "结束改名后的 Frida 服务（syshelper2 等；本机实测会忽略 TERM，需 kill -9；按进程名匹配，避免 pkill -f 误杀 su -c 自身）"
+    },
+    {
+     "k": "exec",
+     "x": "for p in $(ps -A -o PID,NAME | awk '$2==\"syshelper2\"||$2==\"syshelper\"||$2==\"frida-server\"||$2==\"frida-server16\"{print $1}'); do kill -9 \"$p\" 2>/dev/null; done"
+    },
+    {
+     "k": "note",
+     "x": "清理 /data/local/tmp 下的 Frida 服务/启动脚本/日志（只删 Frida 相关，不动其它文件）"
+    },
+    {
+     "k": "exec",
+     "x": "rm -f /data/local/tmp/frida-server /data/local/tmp/frida-server16 /data/local/tmp/frida.log /data/local/tmp/frida.pid /data/local/tmp/frida16.log"
+    },
+    {
+     "k": "exec",
+     "x": "rm -f /data/local/tmp/syshelper /data/local/tmp/syshelper2 /data/local/tmp/syshelper.log /data/local/tmp/syshelper.pid /data/local/tmp/syshelper2.log"
+    },
+    {
+     "k": "exec",
+     "x": "rm -f /data/local/tmp/startf.sh /data/local/tmp/startf16.sh /data/local/tmp/start_hidden.sh /data/local/tmp/start_hp.sh"
+    },
+    {
+     "k": "note",
+     "x": "清理 Frida gadget 注入组件（曾导致本应用 root-scan 线程被 frida-agent 注入崩溃）"
+    },
+    {
+     "k": "exec",
+     "x": "rm -f /data/local/tmp/libgadget.so /data/local/tmp/libgadget.config"
+    },
+    {
+     "k": "note",
+     "x": "复验：下面应看不到 27042/27043 监听（无输出为正常）"
+    },
+    {
+     "k": "exec",
+     "x": "ss -ltn 2>/dev/null | grep -E '27042|27043'"
+    }
+   ]
+  },
+  {
+   "n": 96,
+   "t": "挂载与文件系统一致性",
+   "c": "root",
+   "a": "恢复被篡改的挂载表 —— 关模块/重启到干净状态",
+   "g": "mountinfo 与 stat 不一致",
+   "b": "cp /proc/self/mountinfo /sdcard/tianshi_backup/mountinfo_before.txt; cp /proc/self/mounts /sdcard/tianshi_backup/mounts_before.txt",
+   "s": "不要手动 umount 系统分区；只关模块再重启",
+   "v": "重扫，该项变正常",
+   "st": [
+    {
+     "k": "manual",
+     "x": "[bash专用] diff <(awk '{print $5}' /proc/self/mountinfo | sort) <(awk '{print $2}' /proc/self/mounts | sort) | head"
+    },
+    {
+     "k": "note",
+     "x": "关闭模块（管理器 → 模块 → 关闭）→ 重启 → 再对比"
+    }
+   ]
+  },
+  {
+   "n": 97,
+   "t": "调试 / 跟踪状态",
+   "c": "root",
+   "a": "关闭调试/跟踪（TracerPid、JDWP）",
+   "g": "TracerPid / JDWP 调试器",
+   "b": "无需备份",
+   "s": "没有开 adb 调试时这类状态应自动消失；确认不是你自己在调试",
+   "v": "重扫，该项变正常",
+   "st": [
+    {
+     "k": "exec",
+     "x": "cat /proc/self/status | grep -E 'TracerPid|State'"
+    },
+    {
+     "k": "note",
+     "x": "关闭开发者选项里的 USB 调试、无线调试；或 am force-stop 调试器应用"
+    }
+   ]
+  },
+  {
+   "n": 98,
+   "t": "SELinux 状态",
+   "c": "root",
+   "a": "按展开项的命中子项排查并消除异常环境",
+   "g": "SELinux 状态",
+   "b": "先展开本项查看命中子项与检测依据；记录路径/包名/属性值",
+   "s": "只处理你确认的异常；不确定时不要直接删除系统文件（可能变砖/丢数据）",
+   "v": "重扫，「SELinux 状态」不再命中即闭环",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 展开本项，读「命中」子项的具体依据"
+    },
+    {
+     "k": "note",
+     "x": "② 按依据在设置/应用/模块管理器中定位对应对象"
+    },
+    {
+     "k": "note",
+     "x": "③ 停用/卸载/恢复原厂后重启，回本应用复验"
+    }
+   ]
+  },
+  {
+   "n": 99,
+   "t": "Root 框架路径 / 脚本 / 日志残留",
+   "c": "root",
+   "a": "清理 root 框架残留路径/脚本/日志",
+   "g": "/data/adb、/data/magisk*、/cache/.magisk 等",
+   "b": "ls -la /data/adb /data/adb/modules > /sdcard/tianshi_backup/root_dirs_before.txt 2>/dev/null",
+   "s": "不要动 root 方案本体目录（会丢 root）；只清理日志/缓存残留",
+   "v": "重扫，该项变正常",
+   "st": [
+    {
+     "k": "exec",
+     "x": "ls -la /data/adb /data/magisk* /cache/.magisk 2>/dev/null"
+    },
+    {
+     "k": "exec",
+     "x": "rm -rf /cache/.magisk /data/magisk*.log 2>/dev/null   # 仅日志/缓存"
+    },
+    {
+     "k": "note",
+     "x": "长期：susfs 的 SUS_PATH 隐藏 /data/adb；或 Shamiko"
+    }
+   ]
+  },
+  {
+   "n": 100,
+   "t": "系统目录 / 库 / APEX 扫描",
+   "c": "root",
+   "a": "清理被塞进系统目录的可疑文件",
+   "g": "/system/*、/system/lib*、/apex 里的可疑名",
+   "b": "ls -laR /system/etc > /sdcard/tianshi_backup/system_etc_before.txt 2>/dev/null",
+   "s": "系统目录多为只读；只能 remount 后改（有风险，先备份）",
+   "v": "重扫，该项变正常",
+   "st": [
+    {
+     "k": "manual",
+     "x": "[需填写对象] mount -o rw,remount / 2>/dev/null; rm -f <可疑文件>"
+    },
+    {
+     "k": "note",
+     "x": "若是模块注入的（overlay），在管理器里关模块后重启就会消失"
+    }
+   ]
+  },
+  {
+   "n": 101,
+   "t": "Found property (logd.size 非空)",
+   "c": "root",
+   "a": "把 persist.logd.size* 还原为空",
+   "g": "persist.logd.size / .crash / .system / .main",
+   "b": "先记录当前值：getprop persist.logd.size；无需备份文件",
+   "s": "这 4 个属性正常应为空；非空说明被脚本/模块改写（通常来自改机/隐藏模块）",
+   "v": "重扫，4 个 persist.logd.size* 均为空",
+   "st": [
+    {
+     "k": "note",
+     "x": "① Root shell（MT 管理器 → 设置勾 ROOT → 长按脚本以 ROOT 运行）或 adb shell su"
+    },
+    {
+     "k": "exec",
+     "x": "setprop persist.logd.size \"\""
+    },
+    {
+     "k": "exec",
+     "x": "setprop persist.logd.size.crash \"\""
+    },
+    {
+     "k": "exec",
+     "x": "setprop persist.logd.size.system \"\""
+    },
+    {
+     "k": "exec",
+     "x": "setprop persist.logd.size.main \"\""
+    },
+    {
+     "k": "note",
+     "x": "② 重启后回本应用重扫"
+    }
+   ]
+  },
+  {
+   "n": 102,
+   "t": "/dev/cpuset/AppOpt 调度模块痕迹",
+   "c": "root",
+   "a": "卸载线程/调度类模块（AppOpt / Encore），清理特征路径",
+   "g": "/dev/cpuset/AppOpt、/data/swap_config.conf、/data/encore、/data/local/tmp/yshell",
+   "b": "先卸载模块并截图；/data 下文件删除前先备份到 /sdcard/tianshi_backup/",
+   "s": "AppOpt / Encore 属第三方调频/线程模块；删除前确认不是系统自带",
+   "v": "重扫，4 个路径均不存在",
+   "st": [
+    {
+     "k": "note",
+     "x": "① Root 管理器 → 模块，卸载 AppOpt / Encore 等线程/调度模块并重启"
+    },
+    {
+     "k": "note",
+     "x": "② 清理残留：rm -rf /data/encore /data/swap_config.conf /data/local/tmp/yshell /dev/cpuset/AppOpt"
+    },
+    {
+     "k": "note",
+     "x": "③ 重启后回本应用重扫"
+    }
+   ]
+  },
+  {
+   "n": 103,
+   "t": "Scene 相关端口占用",
+   "c": "root",
+   "a": "停止 Scene（com.omarea.vtools）相关本地端口服务",
+   "g": "Scene 常用本地端口监听（23997–24004 等）",
+   "b": "记录命中端口；确认是否自己装了 Scene 工具箱",
+   "s": "Scene 是第三方调度工具；卸载/停用后不影响系统正常使用",
+   "v": "重扫，Scene 端口均未监听",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 设置 → 应用 → 找到 Scene 工具箱（com.omarea.vtools）→ 强制停止/卸载；或在 Scene 内关闭服务"
+    },
+    {
+     "k": "note",
+     "x": "② 也可用 Scene-Port-Hider-by-eBPF 等模块隐藏端口"
+    },
+    {
+     "k": "note",
+     "x": "③ 重启后回本应用重扫"
+    }
+   ]
+  },
+  {
+   "n": 104,
+   "t": "异常文件 · MT2 / yshell / swap_config",
+   "c": "root",
+   "a": "清理改机/调度残留文件（yshell / swap_config 等）；MT2 为工具目录可核实",
+   "g": "/data/local/tmp/yshell、/data/swap_config.conf、/data/adb/ksu/.allowlist、/data/adb/ap/key、/sdcard/MT2 等",
+   "b": "删除前先备份到 /sdcard/tianshi_backup/；MT 管理器目录可按需保留",
+   "s": "MT2 目录只是 MT 管理器的存储，属正常工具，如无风险可忽略；/data/adb 下 allowlist/key 属 Root 管理器数据",
+   "v": "重扫，对应特征路径不再命中",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 展开看命中路径：/sdcard/MT2、/sdcard/Android/data/bin.mt.plus 属 MT 管理器正常目录 → 可忽略"
+    },
+    {
+     "k": "note",
+     "x": "② /data/local/tmp/yshell、/data/swap_config.conf 属改机/调度残留 → root shell: rm -f 这些文件"
+    },
+    {
+     "k": "note",
+     "x": "③ 重启后回本应用重扫"
+    }
+   ]
+  },
+  {
+   "n": 105,
+   "t": "APatch 鉴权时延比 (>2)",
+   "c": "root",
+   "a": "卸载 APatch（KernelPatch 内核补丁）/ 让超调用不再被 hook",
+   "g": "APatch 鉴权时延比 (>2)（__NR_supercall=45：in-range cmd → 读 superkey 鉴权 / out-range 提前返回；mincore 懒页驻留）",
+   "b": "先截图 APatch 管理器里的内核/超调用版本；刷回官方 boot.img 前请备份当前 boot",
+   "s": "APatch 是内核级 root 方案（KernelPatch），卸载/换内核属高风险操作；没有 APatch 时该 syscall 只是 truncate，不会误报；数据无备份不要操作",
+   "v": "重扫，「APatch 鉴权时延比 (>2)」不再命中（时延比回到 ~1 / 懒页 in/out 均驻留=无法区分）",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 打开 APatch 管理器 → 查看是否已安装 KernelPatch / 内核版本（或 设置→关于→内核版本 看 KPM）"
+    },
+    {
+     "k": "note",
+     "x": "② 卸载 APatch：管理器内「卸载」并重启；或刷回官方 boot.img（fastboot flash boot boot.img）"
+    },
+    {
+     "k": "note",
+     "x": "③ 若只想让检测器看不到：官方/新版 APatch 在 supercall 鉴权路径上修复后可减轻；或使用 NoHello.kpm 把本应用加入排除列表（需自行评估）"
+    },
+    {
+     "k": "note",
+     "x": "④ 重启后回本应用重扫复验"
+    }
+   ]
+  },
+  {
+   "n": 106,
+   "t": "APatch 参数页读取 (mincore 懒页)",
+   "c": "root",
+   "a": "卸载 APatch（KernelPatch 内核补丁）/ 让超调用不再被 hook",
+   "g": "APatch 参数页读取 (mincore 懒页)（__NR_supercall=45：in-range cmd → 读 superkey 鉴权 / out-range 提前返回；mincore 懒页驻留）",
+   "b": "先截图 APatch 管理器里的内核/超调用版本；刷回官方 boot.img 前请备份当前 boot",
+   "s": "APatch 是内核级 root 方案（KernelPatch），卸载/换内核属高风险操作；没有 APatch 时该 syscall 只是 truncate，不会误报；数据无备份不要操作",
+   "v": "重扫，「APatch 参数页读取 (mincore 懒页)」不再命中（时延比回到 ~1 / 懒页 in/out 均驻留=无法区分）",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 打开 APatch 管理器 → 查看是否已安装 KernelPatch / 内核版本（或 设置→关于→内核版本 看 KPM）"
+    },
+    {
+     "k": "note",
+     "x": "② 卸载 APatch：管理器内「卸载」并重启；或刷回官方 boot.img（fastboot flash boot boot.img）"
+    },
+    {
+     "k": "note",
+     "x": "③ 若只想让检测器看不到：官方/新版 APatch 在 supercall 鉴权路径上修复后可减轻；或使用 NoHello.kpm 把本应用加入排除列表（需自行评估）"
+    },
+    {
+     "k": "note",
+     "x": "④ 重启后回本应用重扫复验"
+    }
+   ]
+  },
+  {
+   "n": 107,
+   "t": "prop_area 空洞 (属性区布局)",
+   "c": "root",
+   "a": "恢复属性区原状：停用改机/属性伪装/隐藏类模块，重启后让 init 重建 prop_area",
+   "g": "/dev/__properties__ 各 context 属性区（build_prop / system_prop …）；trie 孤儿对象=空洞",
+   "b": "先截图当前已装模块列表；可导出 /data/adb/modules 列表；不要手改 /dev/__properties__ 文件本体内存",
+   "s": "直接 patch prop_area 会破坏属性服务；正确做法是停用模块后重启（init 会按原厂属性重建区域）",
+   "v": "重扫，「prop_area 空洞」不再命中；属性区空洞消失",
+   "st": [
+    {
+     "k": "note",
+     "x": "① Root 管理器 → 模块：停用属性伪装 / resetprop / PIF / 隐藏类模块（逐个关，一次只关一个）"
+    },
+    {
+     "k": "note",
+     "x": "② 重启手机（不要只重启 zygote）→ init 会重新分配属性区"
+    },
+    {
+     "k": "note",
+     "x": "③ 若仍命中：恢复官方 boot / 卸载修改属性的模块后再重启"
+    },
+    {
+     "k": "note",
+     "x": "④ 回本应用重扫复验"
+    }
+   ]
+  },
+  {
+   "n": 108,
+   "t": "KeyInfo 与 attestation 安全级别",
+   "c": "root",
+   "a": "修复 TEE 证明：换 keybox / 密钥模块并正确配置，改完重启复测",
+   "g": "KeyInfo 与 attestation 安全级别（KeyInfo / attestation / RootOfTrust / 证明基线 / 签发链）",
+   "b": "先备份 /data/adb/tricky_store（keybox.xml、target.txt、security_patch.txt）与现用密钥模块名；记录当前证书链根/安全级别",
+   "s": "TEE 证明类改动不可逆且可能影响银行/支付类应用；换 keybox 有风险，先备份；不同时叠加多个隐藏/密钥模块",
+   "v": "重扫，该项不再命中（或不再出现 KeyInfo/attestation 不一致、基线漂移警告）",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 确认当前密钥模块：/data/adb/tricky_store/keybox.xml（TrickyStore / TEESimulator-RS / OhMyKeymint）"
+    },
+    {
+     "k": "note",
+     "x": "② 换/更新 keybox：非 AOSP 测试根、未吊销（可用 keybox-tools 查吊销）；或 TS 插件 webUI 配置"
+    },
+    {
+     "k": "note",
+     "x": "③ target.txt 给本应用包名加 !（强制处理）；security_patch.txt 与系统补丁同步；boot hash 与真机一致"
+    },
+    {
+     "k": "note",
+     "x": "④ 重启手机后再复扫；若基线漂移来自系统/补丁升级可先忽略（仅 WARN）"
+    },
+    {
+     "k": "note",
+     "x": "⑤ 换一个模块测试：TrickyStore ↔ TEESimulator-RS ↔ OhMyKeymint；一次只改一个变量"
+    }
+   ]
+  },
+  {
+   "n": 109,
+   "t": "KeyInfo 用途与 attestation purpose",
+   "c": "root",
+   "a": "修复 TEE 证明：换 keybox / 密钥模块并正确配置，改完重启复测",
+   "g": "KeyInfo 用途与 attestation purpose（KeyInfo / attestation / RootOfTrust / 证明基线 / 签发链）",
+   "b": "先备份 /data/adb/tricky_store（keybox.xml、target.txt、security_patch.txt）与现用密钥模块名；记录当前证书链根/安全级别",
+   "s": "TEE 证明类改动不可逆且可能影响银行/支付类应用；换 keybox 有风险，先备份；不同时叠加多个隐藏/密钥模块",
+   "v": "重扫，该项不再命中（或不再出现 KeyInfo/attestation 不一致、基线漂移警告）",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 确认当前密钥模块：/data/adb/tricky_store/keybox.xml（TrickyStore / TEESimulator-RS / OhMyKeymint）"
+    },
+    {
+     "k": "note",
+     "x": "② 换/更新 keybox：非 AOSP 测试根、未吊销（可用 keybox-tools 查吊销）；或 TS 插件 webUI 配置"
+    },
+    {
+     "k": "note",
+     "x": "③ target.txt 给本应用包名加 !（强制处理）；security_patch.txt 与系统补丁同步；boot hash 与真机一致"
+    },
+    {
+     "k": "note",
+     "x": "④ 重启手机后再复扫；若基线漂移来自系统/补丁升级可先忽略（仅 WARN）"
+    },
+    {
+     "k": "note",
+     "x": "⑤ 换一个模块测试：TrickyStore ↔ TEESimulator-RS ↔ OhMyKeymint；一次只改一个变量"
+    }
+   ]
+  },
+  {
+   "n": 110,
+   "t": "无 challenge 的 ATTEST_KEY 证明",
+   "c": "root",
+   "a": "修复 TEE 证明：换 keybox / 密钥模块并正确配置，改完重启复测",
+   "g": "无 challenge 的 ATTEST_KEY 证明（KeyInfo / attestation / RootOfTrust / 证明基线 / 签发链）",
+   "b": "先备份 /data/adb/tricky_store（keybox.xml、target.txt、security_patch.txt）与现用密钥模块名；记录当前证书链根/安全级别",
+   "s": "TEE 证明类改动不可逆且可能影响银行/支付类应用；换 keybox 有风险，先备份；不同时叠加多个隐藏/密钥模块",
+   "v": "重扫，该项不再命中（或不再出现 KeyInfo/attestation 不一致、基线漂移警告）",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 确认当前密钥模块：/data/adb/tricky_store/keybox.xml（TrickyStore / TEESimulator-RS / OhMyKeymint）"
+    },
+    {
+     "k": "note",
+     "x": "② 换/更新 keybox：非 AOSP 测试根、未吊销（可用 keybox-tools 查吊销）；或 TS 插件 webUI 配置"
+    },
+    {
+     "k": "note",
+     "x": "③ target.txt 给本应用包名加 !（强制处理）；security_patch.txt 与系统补丁同步；boot hash 与真机一致"
+    },
+    {
+     "k": "note",
+     "x": "④ 重启手机后再复扫；若基线漂移来自系统/补丁升级可先忽略（仅 WARN）"
+    },
+    {
+     "k": "note",
+     "x": "⑤ 换一个模块测试：TrickyStore ↔ TEESimulator-RS ↔ OhMyKeymint；一次只改一个变量"
+    }
+   ]
+  },
+  {
+   "n": 111,
+   "t": "RootOfTrust 与 ro.boot 交叉",
+   "c": "root",
+   "a": "修复 TEE 证明：换 keybox / 密钥模块并正确配置，改完重启复测",
+   "g": "RootOfTrust 与 ro.boot 交叉（KeyInfo / attestation / RootOfTrust / 证明基线 / 签发链）",
+   "b": "先备份 /data/adb/tricky_store（keybox.xml、target.txt、security_patch.txt）与现用密钥模块名；记录当前证书链根/安全级别",
+   "s": "TEE 证明类改动不可逆且可能影响银行/支付类应用；换 keybox 有风险，先备份；不同时叠加多个隐藏/密钥模块",
+   "v": "重扫，该项不再命中（或不再出现 KeyInfo/attestation 不一致、基线漂移警告）",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 确认当前密钥模块：/data/adb/tricky_store/keybox.xml（TrickyStore / TEESimulator-RS / OhMyKeymint）"
+    },
+    {
+     "k": "note",
+     "x": "② 换/更新 keybox：非 AOSP 测试根、未吊销（可用 keybox-tools 查吊销）；或 TS 插件 webUI 配置"
+    },
+    {
+     "k": "note",
+     "x": "③ target.txt 给本应用包名加 !（强制处理）；security_patch.txt 与系统补丁同步；boot hash 与真机一致"
+    },
+    {
+     "k": "note",
+     "x": "④ 重启手机后再复扫；若基线漂移来自系统/补丁升级可先忽略（仅 WARN）"
+    },
+    {
+     "k": "note",
+     "x": "⑤ 换一个模块测试：TrickyStore ↔ TEESimulator-RS ↔ OhMyKeymint；一次只改一个变量"
+    }
+   ]
+  },
+  {
+   "n": 112,
+   "t": "证明基线漂移",
+   "c": "root",
+   "a": "修复 TEE 证明：换 keybox / 密钥模块并正确配置，改完重启复测",
+   "g": "证明基线漂移（KeyInfo / attestation / RootOfTrust / 证明基线 / 签发链）",
+   "b": "先备份 /data/adb/tricky_store（keybox.xml、target.txt、security_patch.txt）与现用密钥模块名；记录当前证书链根/安全级别",
+   "s": "TEE 证明类改动不可逆且可能影响银行/支付类应用；换 keybox 有风险，先备份；不同时叠加多个隐藏/密钥模块",
+   "v": "重扫，该项不再命中（或不再出现 KeyInfo/attestation 不一致、基线漂移警告）",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 确认当前密钥模块：/data/adb/tricky_store/keybox.xml（TrickyStore / TEESimulator-RS / OhMyKeymint）"
+    },
+    {
+     "k": "note",
+     "x": "② 换/更新 keybox：非 AOSP 测试根、未吊销（可用 keybox-tools 查吊销）；或 TS 插件 webUI 配置"
+    },
+    {
+     "k": "note",
+     "x": "③ target.txt 给本应用包名加 !（强制处理）；security_patch.txt 与系统补丁同步；boot hash 与真机一致"
+    },
+    {
+     "k": "note",
+     "x": "④ 重启手机后再复扫；若基线漂移来自系统/补丁升级可先忽略（仅 WARN）"
+    },
+    {
+     "k": "note",
+     "x": "⑤ 换一个模块测试：TrickyStore ↔ TEESimulator-RS ↔ OhMyKeymint；一次只改一个变量"
+    }
+   ]
+  },
+  {
+   "n": 113,
+   "t": "单次用途 MAX_USES_PER_BOOT",
+   "c": "root",
+   "a": "修复 TEE 证明：换 keybox / 密钥模块并正确配置，改完重启复测",
+   "g": "单次用途 MAX_USES_PER_BOOT（KeyInfo / attestation / RootOfTrust / 证明基线 / 签发链）",
+   "b": "先备份 /data/adb/tricky_store（keybox.xml、target.txt、security_patch.txt）与现用密钥模块名；记录当前证书链根/安全级别",
+   "s": "TEE 证明类改动不可逆且可能影响银行/支付类应用；换 keybox 有风险，先备份；不同时叠加多个隐藏/密钥模块",
+   "v": "重扫，该项不再命中（或不再出现 KeyInfo/attestation 不一致、基线漂移警告）",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 确认当前密钥模块：/data/adb/tricky_store/keybox.xml（TrickyStore / TEESimulator-RS / OhMyKeymint）"
+    },
+    {
+     "k": "note",
+     "x": "② 换/更新 keybox：非 AOSP 测试根、未吊销（可用 keybox-tools 查吊销）；或 TS 插件 webUI 配置"
+    },
+    {
+     "k": "note",
+     "x": "③ target.txt 给本应用包名加 !（强制处理）；security_patch.txt 与系统补丁同步；boot hash 与真机一致"
+    },
+    {
+     "k": "note",
+     "x": "④ 重启手机后再复扫；若基线漂移来自系统/补丁升级可先忽略（仅 WARN）"
+    },
+    {
+     "k": "note",
+     "x": "⑤ 换一个模块测试：TrickyStore ↔ TEESimulator-RS ↔ OhMyKeymint；一次只改一个变量"
+    }
+   ]
+  },
+  {
+   "n": 114,
+   "t": "ACTIVE_DATETIME 未来生效",
+   "c": "root",
+   "a": "修复 TEE 证明：换 keybox / 密钥模块并正确配置，改完重启复测",
+   "g": "ACTIVE_DATETIME 未来生效（KeyInfo / attestation / RootOfTrust / 证明基线 / 签发链）",
+   "b": "先备份 /data/adb/tricky_store（keybox.xml、target.txt、security_patch.txt）与现用密钥模块名；记录当前证书链根/安全级别",
+   "s": "TEE 证明类改动不可逆且可能影响银行/支付类应用；换 keybox 有风险，先备份；不同时叠加多个隐藏/密钥模块",
+   "v": "重扫，该项不再命中（或不再出现 KeyInfo/attestation 不一致、基线漂移警告）",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 确认当前密钥模块：/data/adb/tricky_store/keybox.xml（TrickyStore / TEESimulator-RS / OhMyKeymint）"
+    },
+    {
+     "k": "note",
+     "x": "② 换/更新 keybox：非 AOSP 测试根、未吊销（可用 keybox-tools 查吊销）；或 TS 插件 webUI 配置"
+    },
+    {
+     "k": "note",
+     "x": "③ target.txt 给本应用包名加 !（强制处理）；security_patch.txt 与系统补丁同步；boot hash 与真机一致"
+    },
+    {
+     "k": "note",
+     "x": "④ 重启手机后再复扫；若基线漂移来自系统/补丁升级可先忽略（仅 WARN）"
+    },
+    {
+     "k": "note",
+     "x": "⑤ 换一个模块测试：TrickyStore ↔ TEESimulator-RS ↔ OhMyKeymint；一次只改一个变量"
+    }
+   ]
+  },
+  {
+   "n": 115,
+   "t": "证书链签名与 CA 约束",
+   "c": "root",
+   "a": "修复 TEE 证明：换 keybox / 密钥模块并正确配置，改完重启复测",
+   "g": "证书链签名与 CA 约束（KeyInfo / attestation / RootOfTrust / 证明基线 / 签发链）",
+   "b": "先备份 /data/adb/tricky_store（keybox.xml、target.txt、security_patch.txt）与现用密钥模块名；记录当前证书链根/安全级别",
+   "s": "TEE 证明类改动不可逆且可能影响银行/支付类应用；换 keybox 有风险，先备份；不同时叠加多个隐藏/密钥模块",
+   "v": "重扫，该项不再命中（或不再出现 KeyInfo/attestation 不一致、基线漂移警告）",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 确认当前密钥模块：/data/adb/tricky_store/keybox.xml（TrickyStore / TEESimulator-RS / OhMyKeymint）"
+    },
+    {
+     "k": "note",
+     "x": "② 换/更新 keybox：非 AOSP 测试根、未吊销（可用 keybox-tools 查吊销）；或 TS 插件 webUI 配置"
+    },
+    {
+     "k": "note",
+     "x": "③ target.txt 给本应用包名加 !（强制处理）；security_patch.txt 与系统补丁同步；boot hash 与真机一致"
+    },
+    {
+     "k": "note",
+     "x": "④ 重启手机后再复扫；若基线漂移来自系统/补丁升级可先忽略（仅 WARN）"
+    },
+    {
+     "k": "note",
+     "x": "⑤ 换一个模块测试：TrickyStore ↔ TEESimulator-RS ↔ OhMyKeymint；一次只改一个变量"
+    }
+   ]
+  },
+  {
+   "n": 116,
+   "t": "再次 attestation 一致性 (attest_again)",
+   "c": "root",
+   "a": "修复 TEE 证明：换 keybox / 密钥模块并正确配置，改完重启复测",
+   "g": "再次 attestation 一致性 (attest_again)（KeyInfo / attestation / RootOfTrust / 证明基线 / 签发链）",
+   "b": "先备份 /data/adb/tricky_store（keybox.xml、target.txt、security_patch.txt）与现用密钥模块名；记录当前证书链根/安全级别",
+   "s": "TEE 证明类改动不可逆且可能影响银行/支付类应用；换 keybox 有风险，先备份；不同时叠加多个隐藏/密钥模块",
+   "v": "重扫，该项不再命中（或不再出现 KeyInfo/attestation 不一致、基线漂移警告）",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 确认当前密钥模块：/data/adb/tricky_store/keybox.xml（TrickyStore / TEESimulator-RS / OhMyKeymint）"
+    },
+    {
+     "k": "note",
+     "x": "② 换/更新 keybox：非 AOSP 测试根、未吊销（可用 keybox-tools 查吊销）；或 TS 插件 webUI 配置"
+    },
+    {
+     "k": "note",
+     "x": "③ target.txt 给本应用包名加 !（强制处理）；security_patch.txt 与系统补丁同步；boot hash 与真机一致"
+    },
+    {
+     "k": "note",
+     "x": "④ 重启手机后再复扫；若基线漂移来自系统/补丁升级可先忽略（仅 WARN）"
+    },
+    {
+     "k": "note",
+     "x": "⑤ 换一个模块测试：TrickyStore ↔ TEESimulator-RS ↔ OhMyKeymint；一次只改一个变量"
+    }
+   ]
+  },
+  {
+   "n": 117,
+   "t": "RootOfTrust 完整性",
+   "c": "root",
+   "a": "修复 TEE 证明：换 keybox / 密钥模块并正确配置，改完重启复测",
+   "g": "RootOfTrust 完整性（KeyInfo / attestation / RootOfTrust / 证明基线 / 签发链）",
+   "b": "先备份 /data/adb/tricky_store（keybox.xml、target.txt、security_patch.txt）与现用密钥模块名；记录当前证书链根/安全级别",
+   "s": "TEE 证明类改动不可逆且可能影响银行/支付类应用；换 keybox 有风险，先备份；不同时叠加多个隐藏/密钥模块",
+   "v": "重扫，该项不再命中（或不再出现 KeyInfo/attestation 不一致、基线漂移警告）",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 确认当前密钥模块：/data/adb/tricky_store/keybox.xml（TrickyStore / TEESimulator-RS / OhMyKeymint）"
+    },
+    {
+     "k": "note",
+     "x": "② 换/更新 keybox：非 AOSP 测试根、未吊销（可用 keybox-tools 查吊销）；或 TS 插件 webUI 配置"
+    },
+    {
+     "k": "note",
+     "x": "③ target.txt 给本应用包名加 !（强制处理）；security_patch.txt 与系统补丁同步；boot hash 与真机一致"
+    },
+    {
+     "k": "note",
+     "x": "④ 重启手机后再复扫；若基线漂移来自系统/补丁升级可先忽略（仅 WARN）"
+    },
+    {
+     "k": "note",
+     "x": "⑤ 换一个模块测试：TrickyStore ↔ TEESimulator-RS ↔ OhMyKeymint；一次只改一个变量"
+    }
+   ]
+  },
+  {
+   "n": 118,
+   "t": "删除别名后旧私钥失效 (S06B)",
+   "c": "root",
+   "a": "修复 TEE 证明：换 keybox / 密钥模块并正确配置，改完重启复测",
+   "g": "删除别名后旧私钥失效 (S06B)（KeyInfo / attestation / RootOfTrust / 证明基线 / 签发链）",
+   "b": "先备份 /data/adb/tricky_store（keybox.xml、target.txt、security_patch.txt）与现用密钥模块名；记录当前证书链根/安全级别",
+   "s": "TEE 证明类改动不可逆且可能影响银行/支付类应用；换 keybox 有风险，先备份；不同时叠加多个隐藏/密钥模块",
+   "v": "重扫，该项不再命中（或不再出现 KeyInfo/attestation 不一致、基线漂移警告）",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 确认当前密钥模块：/data/adb/tricky_store/keybox.xml（TrickyStore / TEESimulator-RS / OhMyKeymint）"
+    },
+    {
+     "k": "note",
+     "x": "② 换/更新 keybox：非 AOSP 测试根、未吊销（可用 keybox-tools 查吊销）；或 TS 插件 webUI 配置"
+    },
+    {
+     "k": "note",
+     "x": "③ target.txt 给本应用包名加 !（强制处理）；security_patch.txt 与系统补丁同步；boot hash 与真机一致"
+    },
+    {
+     "k": "note",
+     "x": "④ 重启手机后再复扫；若基线漂移来自系统/补丁升级可先忽略（仅 WARN）"
+    },
+    {
+     "k": "note",
+     "x": "⑤ 换一个模块测试：TrickyStore ↔ TEESimulator-RS ↔ OhMyKeymint；一次只改一个变量"
+    }
+   ]
+  },
+  {
+   "n": 119,
+   "t": "无 challenge 不得出现 USER_ID (405)",
+   "c": "root",
+   "a": "修复 TEE 证明：换 keybox / 密钥模块并正确配置，改完重启复测",
+   "g": "无 challenge 不得出现 USER_ID (405)（KeyInfo / attestation / RootOfTrust / 证明基线 / 签发链）",
+   "b": "先备份 /data/adb/tricky_store（keybox.xml、target.txt、security_patch.txt）与现用密钥模块名；记录当前证书链根/安全级别",
+   "s": "TEE 证明类改动不可逆且可能影响银行/支付类应用；换 keybox 有风险，先备份；不同时叠加多个隐藏/密钥模块",
+   "v": "重扫，该项不再命中（或不再出现 KeyInfo/attestation 不一致、基线漂移警告）",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 确认当前密钥模块：/data/adb/tricky_store/keybox.xml（TrickyStore / TEESimulator-RS / OhMyKeymint）"
+    },
+    {
+     "k": "note",
+     "x": "② 换/更新 keybox：非 AOSP 测试根、未吊销（可用 keybox-tools 查吊销）；或 TS 插件 webUI 配置"
+    },
+    {
+     "k": "note",
+     "x": "③ target.txt 给本应用包名加 !（强制处理）；security_patch.txt 与系统补丁同步；boot hash 与真机一致"
+    },
+    {
+     "k": "note",
+     "x": "④ 重启手机后再复扫；若基线漂移来自系统/补丁升级可先忽略（仅 WARN）"
+    },
+    {
+     "k": "note",
+     "x": "⑤ 换一个模块测试：TrickyStore ↔ TEESimulator-RS ↔ OhMyKeymint；一次只改一个变量"
+    }
+   ]
+  },
+  {
+   "n": 120,
+   "t": "uniqueId 未请求不得出现 (tag 707)",
+   "c": "root",
+   "a": "修复 TEE 证明：换 keybox / 密钥模块并正确配置，改完重启复测",
+   "g": "uniqueId 未请求不得出现 (tag 707)（KeyInfo / attestation / RootOfTrust / 证明基线 / 签发链）",
+   "b": "先备份 /data/adb/tricky_store（keybox.xml、target.txt、security_patch.txt）与现用密钥模块名；记录当前证书链根/安全级别",
+   "s": "TEE 证明类改动不可逆且可能影响银行/支付类应用；换 keybox 有风险，先备份；不同时叠加多个隐藏/密钥模块",
+   "v": "重扫，该项不再命中（或不再出现 KeyInfo/attestation 不一致、基线漂移警告）",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 确认当前密钥模块：/data/adb/tricky_store/keybox.xml（TrickyStore / TEESimulator-RS / OhMyKeymint）"
+    },
+    {
+     "k": "note",
+     "x": "② 换/更新 keybox：非 AOSP 测试根、未吊销（可用 keybox-tools 查吊销）；或 TS 插件 webUI 配置"
+    },
+    {
+     "k": "note",
+     "x": "③ target.txt 给本应用包名加 !（强制处理）；security_patch.txt 与系统补丁同步；boot hash 与真机一致"
+    },
+    {
+     "k": "note",
+     "x": "④ 重启手机后再复扫；若基线漂移来自系统/补丁升级可先忽略（仅 WARN）"
+    },
+    {
+     "k": "note",
+     "x": "⑤ 换一个模块测试：TrickyStore ↔ TEESimulator-RS ↔ OhMyKeymint；一次只改一个变量"
+    }
+   ]
+  },
+  {
+   "n": 121,
+   "t": "SigCgt 信号处理器接口面 (原生探针)",
+   "c": "root",
+   "a": "修复 TEE 证明：换 keybox / 密钥模块并正确配置，改完重启复测",
+   "g": "SigCgt 信号处理器接口面 (原生探针)（KeyInfo / attestation / RootOfTrust / 证明基线 / 签发链）",
+   "b": "先备份 /data/adb/tricky_store（keybox.xml、target.txt、security_patch.txt）与现用密钥模块名；记录当前证书链根/安全级别",
+   "s": "TEE 证明类改动不可逆且可能影响银行/支付类应用；换 keybox 有风险，先备份；不同时叠加多个隐藏/密钥模块",
+   "v": "重扫，该项不再命中（或不再出现 KeyInfo/attestation 不一致、基线漂移警告）",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 确认当前密钥模块：/data/adb/tricky_store/keybox.xml（TrickyStore / TEESimulator-RS / OhMyKeymint）"
+    },
+    {
+     "k": "note",
+     "x": "② 换/更新 keybox：非 AOSP 测试根、未吊销（可用 keybox-tools 查吊销）；或 TS 插件 webUI 配置"
+    },
+    {
+     "k": "note",
+     "x": "③ target.txt 给本应用包名加 !（强制处理）；security_patch.txt 与系统补丁同步；boot hash 与真机一致"
+    },
+    {
+     "k": "note",
+     "x": "④ 重启手机后再复扫；若基线漂移来自系统/补丁升级可先忽略（仅 WARN）"
+    },
+    {
+     "k": "note",
+     "x": "⑤ 换一个模块测试：TrickyStore ↔ TEESimulator-RS ↔ OhMyKeymint；一次只改一个变量"
+    }
+   ]
+  },
+  {
+   "n": 122,
+   "t": "ATTEST_KEY-only 用途约束 (attestation)",
+   "c": "root",
+   "a": "修复 TEE 证明：换 keybox / 密钥模块并正确配置，改完重启复测",
+   "g": "ATTEST_KEY-only 用途约束 (attestation)（KeyInfo / attestation / RootOfTrust / 证明基线 / 签发链）",
+   "b": "先备份 /data/adb/tricky_store（keybox.xml、target.txt、security_patch.txt）与现用密钥模块名；记录当前证书链根/安全级别",
+   "s": "TEE 证明类改动不可逆且可能影响银行/支付类应用；换 keybox 有风险，先备份；不同时叠加多个隐藏/密钥模块",
+   "v": "重扫，该项不再命中（或不再出现 KeyInfo/attestation 不一致、基线漂移警告）",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 确认当前密钥模块：/data/adb/tricky_store/keybox.xml（TrickyStore / TEESimulator-RS / OhMyKeymint）"
+    },
+    {
+     "k": "note",
+     "x": "② 换/更新 keybox：非 AOSP 测试根、未吊销（可用 keybox-tools 查吊销）；或 TS 插件 webUI 配置"
+    },
+    {
+     "k": "note",
+     "x": "③ target.txt 给本应用包名加 !（强制处理）；security_patch.txt 与系统补丁同步；boot hash 与真机一致"
+    },
+    {
+     "k": "note",
+     "x": "④ 重启手机后再复扫；若基线漂移来自系统/补丁升级可先忽略（仅 WARN）"
+    },
+    {
+     "k": "note",
+     "x": "⑤ 换一个模块测试：TrickyStore ↔ TEESimulator-RS ↔ OhMyKeymint；一次只改一个变量"
+    }
+   ]
+  },
+  {
+   "n": 123,
+   "t": "KeyInfo 多钥回读轮换一致性 (S06A-rotate)",
+   "c": "root",
+   "a": "修复 TEE 证明：换 keybox / 密钥模块并正确配置，改完重启复测",
+   "g": "KeyInfo 多钥回读轮换一致性 (S06A-rotate)（KeyInfo / attestation / RootOfTrust / 证明基线 / 签发链）",
+   "b": "先备份 /data/adb/tricky_store（keybox.xml、target.txt、security_patch.txt）与现用密钥模块名；记录当前证书链根/安全级别",
+   "s": "TEE 证明类改动不可逆且可能影响银行/支付类应用；换 keybox 有风险，先备份；不同时叠加多个隐藏/密钥模块",
+   "v": "重扫，该项不再命中（或不再出现 KeyInfo/attestation 不一致、基线漂移警告）",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 确认当前密钥模块：/data/adb/tricky_store/keybox.xml（TrickyStore / TEESimulator-RS / OhMyKeymint）"
+    },
+    {
+     "k": "note",
+     "x": "② 换/更新 keybox：非 AOSP 测试根、未吊销（可用 keybox-tools 查吊销）；或 TS 插件 webUI 配置"
+    },
+    {
+     "k": "note",
+     "x": "③ target.txt 给本应用包名加 !（强制处理）；security_patch.txt 与系统补丁同步；boot hash 与真机一致"
+    },
+    {
+     "k": "note",
+     "x": "④ 重启手机后再复扫；若基线漂移来自系统/补丁升级可先忽略（仅 WARN）"
+    },
+    {
+     "k": "note",
+     "x": "⑤ 换一个模块测试：TrickyStore ↔ TEESimulator-RS ↔ OhMyKeymint；一次只改一个变量"
+    }
+   ]
+  },
+  {
+   "n": 124,
+   "t": "哈希校验：原始公钥/链摘要回读 (tee/k)",
+   "c": "root",
+   "a": "修复 TEE 证明：换 keybox / 密钥模块并正确配置，改完重启复测",
+   "g": "哈希校验：原始公钥/链摘要回读 (tee/k)（KeyInfo / attestation / RootOfTrust / 证明基线 / 签发链）",
+   "b": "先备份 /data/adb/tricky_store（keybox.xml、target.txt、security_patch.txt）与现用密钥模块名；记录当前证书链根/安全级别",
+   "s": "TEE 证明类改动不可逆且可能影响银行/支付类应用；换 keybox 有风险，先备份；不同时叠加多个隐藏/密钥模块",
+   "v": "重扫，该项不再命中（或不再出现 KeyInfo/attestation 不一致、基线漂移警告）",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 确认当前密钥模块：/data/adb/tricky_store/keybox.xml（TrickyStore / TEESimulator-RS / OhMyKeymint）"
+    },
+    {
+     "k": "note",
+     "x": "② 换/更新 keybox：非 AOSP 测试根、未吊销（可用 keybox-tools 查吊销）；或 TS 插件 webUI 配置"
+    },
+    {
+     "k": "note",
+     "x": "③ target.txt 给本应用包名加 !（强制处理）；security_patch.txt 与系统补丁同步；boot hash 与真机一致"
+    },
+    {
+     "k": "note",
+     "x": "④ 重启手机后再复扫；若基线漂移来自系统/补丁升级可先忽略（仅 WARN）"
+    },
+    {
+     "k": "note",
+     "x": "⑤ 换一个模块测试：TrickyStore ↔ TEESimulator-RS ↔ OhMyKeymint；一次只改一个变量"
+    }
+   ]
+  },
+  {
+   "n": 125,
+   "t": "dl_iterate_phdr 与 maps 交叉 (原生探针)",
+   "c": "root",
+   "a": "修复 TEE 证明：换 keybox / 密钥模块并正确配置，改完重启复测",
+   "g": "dl_iterate_phdr 与 maps 交叉 (原生探针)（KeyInfo / attestation / RootOfTrust / 证明基线 / 签发链）",
+   "b": "先备份 /data/adb/tricky_store（keybox.xml、target.txt、security_patch.txt）与现用密钥模块名；记录当前证书链根/安全级别",
+   "s": "TEE 证明类改动不可逆且可能影响银行/支付类应用；换 keybox 有风险，先备份；不同时叠加多个隐藏/密钥模块",
+   "v": "重扫，该项不再命中（或不再出现 KeyInfo/attestation 不一致、基线漂移警告）",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 确认当前密钥模块：/data/adb/tricky_store/keybox.xml（TrickyStore / TEESimulator-RS / OhMyKeymint）"
+    },
+    {
+     "k": "note",
+     "x": "② 换/更新 keybox：非 AOSP 测试根、未吊销（可用 keybox-tools 查吊销）；或 TS 插件 webUI 配置"
+    },
+    {
+     "k": "note",
+     "x": "③ target.txt 给本应用包名加 !（强制处理）；security_patch.txt 与系统补丁同步；boot hash 与真机一致"
+    },
+    {
+     "k": "note",
+     "x": "④ 重启手机后再复扫；若基线漂移来自系统/补丁升级可先忽略（仅 WARN）"
+    },
+    {
+     "k": "note",
+     "x": "⑤ 换一个模块测试：TrickyStore ↔ TEESimulator-RS ↔ OhMyKeymint；一次只改一个变量"
+    }
+   ]
+  },
+  {
+   "n": 126,
+   "t": "attestationApplicationId 调用方核对",
+   "c": "root",
+   "a": "修复 TEE 证明：换 keybox / 密钥模块并正确配置，改完重启复测",
+   "g": "attestationApplicationId 调用方核对（KeyInfo / attestation / RootOfTrust / 证明基线 / 签发链）",
+   "b": "先备份 /data/adb/tricky_store（keybox.xml、target.txt、security_patch.txt）与现用密钥模块名；记录当前证书链根/安全级别",
+   "s": "TEE 证明类改动不可逆且可能影响银行/支付类应用；换 keybox 有风险，先备份；不同时叠加多个隐藏/密钥模块",
+   "v": "重扫，该项不再命中（或不再出现 KeyInfo/attestation 不一致、基线漂移警告）",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 确认当前密钥模块：/data/adb/tricky_store/keybox.xml（TrickyStore / TEESimulator-RS / OhMyKeymint）"
+    },
+    {
+     "k": "note",
+     "x": "② 换/更新 keybox：非 AOSP 测试根、未吊销（可用 keybox-tools 查吊销）；或 TS 插件 webUI 配置"
+    },
+    {
+     "k": "note",
+     "x": "③ target.txt 给本应用包名加 !（强制处理）；security_patch.txt 与系统补丁同步；boot hash 与真机一致"
+    },
+    {
+     "k": "note",
+     "x": "④ 重启手机后再复扫；若基线漂移来自系统/补丁升级可先忽略（仅 WARN）"
+    },
+    {
+     "k": "note",
+     "x": "⑤ 换一个模块测试：TrickyStore ↔ TEESimulator-RS ↔ OhMyKeymint；一次只改一个变量"
+    }
+   ]
+  },
+  {
+   "n": 127,
+   "t": "CERTIFICATE_SERIAL 应被拒绝",
+   "c": "root",
+   "a": "修复 TEE 证明：换 keybox / 密钥模块并正确配置，改完重启复测",
+   "g": "CERTIFICATE_SERIAL 应被拒绝（KeyInfo / attestation / RootOfTrust / 证明基线 / 签发链）",
+   "b": "先备份 /data/adb/tricky_store（keybox.xml、target.txt、security_patch.txt）与现用密钥模块名；记录当前证书链根/安全级别",
+   "s": "TEE 证明类改动不可逆且可能影响银行/支付类应用；换 keybox 有风险，先备份；不同时叠加多个隐藏/密钥模块",
+   "v": "重扫，该项不再命中（或不再出现 KeyInfo/attestation 不一致、基线漂移警告）",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 确认当前密钥模块：/data/adb/tricky_store/keybox.xml（TrickyStore / TEESimulator-RS / OhMyKeymint）"
+    },
+    {
+     "k": "note",
+     "x": "② 换/更新 keybox：非 AOSP 测试根、未吊销（可用 keybox-tools 查吊销）；或 TS 插件 webUI 配置"
+    },
+    {
+     "k": "note",
+     "x": "③ target.txt 给本应用包名加 !（强制处理）；security_patch.txt 与系统补丁同步；boot hash 与真机一致"
+    },
+    {
+     "k": "note",
+     "x": "④ 重启手机后再复扫；若基线漂移来自系统/补丁升级可先忽略（仅 WARN）"
+    },
+    {
+     "k": "note",
+     "x": "⑤ 换一个模块测试：TrickyStore ↔ TEESimulator-RS ↔ OhMyKeymint；一次只改一个变量"
+    }
+   ]
+  },
+  {
+   "n": 128,
+   "t": "隔离进程挂载视图哈希 (mountinfo baseline)",
+   "c": "root",
+   "a": "修复 TEE 证明：换 keybox / 密钥模块并正确配置，改完重启复测",
+   "g": "隔离进程挂载视图哈希 (mountinfo baseline)（KeyInfo / attestation / RootOfTrust / 证明基线 / 签发链）",
+   "b": "先备份 /data/adb/tricky_store（keybox.xml、target.txt、security_patch.txt）与现用密钥模块名；记录当前证书链根/安全级别",
+   "s": "TEE 证明类改动不可逆且可能影响银行/支付类应用；换 keybox 有风险，先备份；不同时叠加多个隐藏/密钥模块",
+   "v": "重扫，该项不再命中（或不再出现 KeyInfo/attestation 不一致、基线漂移警告）",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 确认当前密钥模块：/data/adb/tricky_store/keybox.xml（TrickyStore / TEESimulator-RS / OhMyKeymint）"
+    },
+    {
+     "k": "note",
+     "x": "② 换/更新 keybox：非 AOSP 测试根、未吊销（可用 keybox-tools 查吊销）；或 TS 插件 webUI 配置"
+    },
+    {
+     "k": "note",
+     "x": "③ target.txt 给本应用包名加 !（强制处理）；security_patch.txt 与系统补丁同步；boot hash 与真机一致"
+    },
+    {
+     "k": "note",
+     "x": "④ 重启手机后再复扫；若基线漂移来自系统/补丁升级可先忽略（仅 WARN）"
+    },
+    {
+     "k": "note",
+     "x": "⑤ 换一个模块测试：TrickyStore ↔ TEESimulator-RS ↔ OhMyKeymint；一次只改一个变量"
+    }
+   ]
+  },
+  {
+   "n": 129,
+   "t": "隔离进程身份/uid 一致性",
+   "c": "root",
+   "a": "修复 TEE 证明：换 keybox / 密钥模块并正确配置，改完重启复测",
+   "g": "隔离进程身份/uid 一致性（KeyInfo / attestation / RootOfTrust / 证明基线 / 签发链）",
+   "b": "先备份 /data/adb/tricky_store（keybox.xml、target.txt、security_patch.txt）与现用密钥模块名；记录当前证书链根/安全级别",
+   "s": "TEE 证明类改动不可逆且可能影响银行/支付类应用；换 keybox 有风险，先备份；不同时叠加多个隐藏/密钥模块",
+   "v": "重扫，该项不再命中（或不再出现 KeyInfo/attestation 不一致、基线漂移警告）",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 确认当前密钥模块：/data/adb/tricky_store/keybox.xml（TrickyStore / TEESimulator-RS / OhMyKeymint）"
+    },
+    {
+     "k": "note",
+     "x": "② 换/更新 keybox：非 AOSP 测试根、未吊销（可用 keybox-tools 查吊销）；或 TS 插件 webUI 配置"
+    },
+    {
+     "k": "note",
+     "x": "③ target.txt 给本应用包名加 !（强制处理）；security_patch.txt 与系统补丁同步；boot hash 与真机一致"
+    },
+    {
+     "k": "note",
+     "x": "④ 重启手机后再复扫；若基线漂移来自系统/补丁升级可先忽略（仅 WARN）"
+    },
+    {
+     "k": "note",
+     "x": "⑤ 换一个模块测试：TrickyStore ↔ TEESimulator-RS ↔ OhMyKeymint；一次只改一个变量"
+    }
+   ]
+  },
+  {
+   "n": 130,
+   "t": "KeyDescription 字段数与结构",
+   "c": "root",
+   "a": "修复 TEE 证明：换 keybox / 密钥模块并正确配置，改完重启复测",
+   "g": "KeyDescription 字段数与结构（KeyInfo / attestation / RootOfTrust / 证明基线 / 签发链）",
+   "b": "先备份 /data/adb/tricky_store（keybox.xml、target.txt、security_patch.txt）与现用密钥模块名；记录当前证书链根/安全级别",
+   "s": "TEE 证明类改动不可逆且可能影响银行/支付类应用；换 keybox 有风险，先备份；不同时叠加多个隐藏/密钥模块",
+   "v": "重扫，该项不再命中（或不再出现 KeyInfo/attestation 不一致、基线漂移警告）",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 确认当前密钥模块：/data/adb/tricky_store/keybox.xml（TrickyStore / TEESimulator-RS / OhMyKeymint）"
+    },
+    {
+     "k": "note",
+     "x": "② 换/更新 keybox：非 AOSP 测试根、未吊销（可用 keybox-tools 查吊销）；或 TS 插件 webUI 配置"
+    },
+    {
+     "k": "note",
+     "x": "③ target.txt 给本应用包名加 !（强制处理）；security_patch.txt 与系统补丁同步；boot hash 与真机一致"
+    },
+    {
+     "k": "note",
+     "x": "④ 重启手机后再复扫；若基线漂移来自系统/补丁升级可先忽略（仅 WARN）"
+    },
+    {
+     "k": "note",
+     "x": "⑤ 换一个模块测试：TrickyStore ↔ TEESimulator-RS ↔ OhMyKeymint；一次只改一个变量"
+    }
+   ]
+  },
+  {
+   "n": 131,
+   "t": "授权列表重复 tag",
+   "c": "root",
+   "a": "修复 TEE 证明：换 keybox / 密钥模块并正确配置，改完重启复测",
+   "g": "授权列表重复 tag（KeyInfo / attestation / RootOfTrust / 证明基线 / 签发链）",
+   "b": "先备份 /data/adb/tricky_store（keybox.xml、target.txt、security_patch.txt）与现用密钥模块名；记录当前证书链根/安全级别",
+   "s": "TEE 证明类改动不可逆且可能影响银行/支付类应用；换 keybox 有风险，先备份；不同时叠加多个隐藏/密钥模块",
+   "v": "重扫，该项不再命中（或不再出现 KeyInfo/attestation 不一致、基线漂移警告）",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 确认当前密钥模块：/data/adb/tricky_store/keybox.xml（TrickyStore / TEESimulator-RS / OhMyKeymint）"
+    },
+    {
+     "k": "note",
+     "x": "② 换/更新 keybox：非 AOSP 测试根、未吊销（可用 keybox-tools 查吊销）；或 TS 插件 webUI 配置"
+    },
+    {
+     "k": "note",
+     "x": "③ target.txt 给本应用包名加 !（强制处理）；security_patch.txt 与系统补丁同步；boot hash 与真机一致"
+    },
+    {
+     "k": "note",
+     "x": "④ 重启手机后再复扫；若基线漂移来自系统/补丁升级可先忽略（仅 WARN）"
+    },
+    {
+     "k": "note",
+     "x": "⑤ 换一个模块测试：TrickyStore ↔ TEESimulator-RS ↔ OhMyKeymint；一次只改一个变量"
+    }
+   ]
+  },
+  {
+   "n": 132,
+   "t": "KeyMint 错误码边界 (abortlimit)",
+   "c": "root",
+   "a": "修复 TEE 证明：换 keybox / 密钥模块并正确配置，改完重启复测",
+   "g": "KeyMint 错误码边界 (abortlimit)（KeyInfo / attestation / RootOfTrust / 证明基线 / 签发链）",
+   "b": "先备份 /data/adb/tricky_store（keybox.xml、target.txt、security_patch.txt）与现用密钥模块名；记录当前证书链根/安全级别",
+   "s": "TEE 证明类改动不可逆且可能影响银行/支付类应用；换 keybox 有风险，先备份；不同时叠加多个隐藏/密钥模块",
+   "v": "重扫，该项不再命中（或不再出现 KeyInfo/attestation 不一致、基线漂移警告）",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 确认当前密钥模块：/data/adb/tricky_store/keybox.xml（TrickyStore / TEESimulator-RS / OhMyKeymint）"
+    },
+    {
+     "k": "note",
+     "x": "② 换/更新 keybox：非 AOSP 测试根、未吊销（可用 keybox-tools 查吊销）；或 TS 插件 webUI 配置"
+    },
+    {
+     "k": "note",
+     "x": "③ target.txt 给本应用包名加 !（强制处理）；security_patch.txt 与系统补丁同步；boot hash 与真机一致"
+    },
+    {
+     "k": "note",
+     "x": "④ 重启手机后再复扫；若基线漂移来自系统/补丁升级可先忽略（仅 WARN）"
+    },
+    {
+     "k": "note",
+     "x": "⑤ 换一个模块测试：TrickyStore ↔ TEESimulator-RS ↔ OhMyKeymint；一次只改一个变量"
+    }
+   ]
+  },
+  {
+   "n": 133,
+   "t": "selinuxfs 审计通道可读性",
+   "c": "root",
+   "a": "修复 TEE 证明：换 keybox / 密钥模块并正确配置，改完重启复测",
+   "g": "selinuxfs 审计通道可读性（KeyInfo / attestation / RootOfTrust / 证明基线 / 签发链）",
+   "b": "先备份 /data/adb/tricky_store（keybox.xml、target.txt、security_patch.txt）与现用密钥模块名；记录当前证书链根/安全级别",
+   "s": "TEE 证明类改动不可逆且可能影响银行/支付类应用；换 keybox 有风险，先备份；不同时叠加多个隐藏/密钥模块",
+   "v": "重扫，该项不再命中（或不再出现 KeyInfo/attestation 不一致、基线漂移警告）",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 确认当前密钥模块：/data/adb/tricky_store/keybox.xml（TrickyStore / TEESimulator-RS / OhMyKeymint）"
+    },
+    {
+     "k": "note",
+     "x": "② 换/更新 keybox：非 AOSP 测试根、未吊销（可用 keybox-tools 查吊销）；或 TS 插件 webUI 配置"
+    },
+    {
+     "k": "note",
+     "x": "③ target.txt 给本应用包名加 !（强制处理）；security_patch.txt 与系统补丁同步；boot hash 与真机一致"
+    },
+    {
+     "k": "note",
+     "x": "④ 重启手机后再复扫；若基线漂移来自系统/补丁升级可先忽略（仅 WARN）"
+    },
+    {
+     "k": "note",
+     "x": "⑤ 换一个模块测试：TrickyStore ↔ TEESimulator-RS ↔ OhMyKeymint；一次只改一个变量"
+    }
+   ]
+  },
+  {
+   "n": 134,
+   "t": "/proc/self/status 关键字段一致性",
+   "c": "root",
+   "a": "修复 TEE 证明：换 keybox / 密钥模块并正确配置，改完重启复测",
+   "g": "/proc/self/status 关键字段一致性（KeyInfo / attestation / RootOfTrust / 证明基线 / 签发链）",
+   "b": "先备份 /data/adb/tricky_store（keybox.xml、target.txt、security_patch.txt）与现用密钥模块名；记录当前证书链根/安全级别",
+   "s": "TEE 证明类改动不可逆且可能影响银行/支付类应用；换 keybox 有风险，先备份；不同时叠加多个隐藏/密钥模块",
+   "v": "重扫，该项不再命中（或不再出现 KeyInfo/attestation 不一致、基线漂移警告）",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 确认当前密钥模块：/data/adb/tricky_store/keybox.xml（TrickyStore / TEESimulator-RS / OhMyKeymint）"
+    },
+    {
+     "k": "note",
+     "x": "② 换/更新 keybox：非 AOSP 测试根、未吊销（可用 keybox-tools 查吊销）；或 TS 插件 webUI 配置"
+    },
+    {
+     "k": "note",
+     "x": "③ target.txt 给本应用包名加 !（强制处理）；security_patch.txt 与系统补丁同步；boot hash 与真机一致"
+    },
+    {
+     "k": "note",
+     "x": "④ 重启手机后再复扫；若基线漂移来自系统/补丁升级可先忽略（仅 WARN）"
+    },
+    {
+     "k": "note",
+     "x": "⑤ 换一个模块测试：TrickyStore ↔ TEESimulator-RS ↔ OhMyKeymint；一次只改一个变量"
+    }
+   ]
+  },
+  {
+   "n": 135,
+   "t": "关键安全属性快照",
+   "c": "root",
+   "a": "还原被改的安全属性（ro.debuggable / ro.secure / service.adb.root）",
+   "g": "ro.debuggable=1 等",
+   "b": "getprop > /sdcard/tianshi_backup/props_before.txt",
+   "s": "ro.* 属性只读，改不了；只能用 resetprop（Magisk/KSU 自带）或刷回官方 system",
+   "v": "重扫，该项变正常",
+   "st": [
+    {
+     "k": "exec",
+     "x": "getprop ro.debuggable; getprop ro.secure; getprop service.adb.root"
+    },
+    {
+     "k": "exec",
+     "x": "su -c resetprop ro.debuggable 0   # 或 resetprop --delete 该属性后重启"
+    }
+   ]
+  },
+  {
+   "n": 136,
+   "t": "Bootloader / 验证启动状态",
+   "c": "root",
+   "a": "恢复 verified boot：刷回原厂 boot 并重新锁 bootloader",
+   "g": "ro.boot.verifiedbootstate / vbmeta",
+   "b": "dd if=/dev/block/by-name/boot of=/sdcard/tianshi_backup/boot_before.img 2>/dev/null; getprop | grep ro.boot > /sdcard/tianshi_backup/boot_props_before.txt",
+   "s": "重锁 bootloader 会清空数据：先备份；确认镜像与机型完全匹配",
+   "v": "重扫，该项变正常",
+   "st": [
+    {
+     "k": "exec",
+     "x": "getprop ro.boot.verifiedbootstate; getprop ro.boot.flash.locked"
+    },
+    {
+     "k": "note",
+     "x": "fastboot flash boot stock_boot.img && fastboot flashing lock（会清数据）"
+    }
+   ]
+  },
+  {
+   "n": 137,
+   "t": "应用列表多路一致性",
+   "c": "root",
+   "a": "按展开项的命中子项排查并消除异常环境",
+   "g": "应用列表多路一致性",
+   "b": "先展开本项查看命中子项与检测依据；记录路径/包名/属性值",
+   "s": "只处理你确认的异常；不确定时不要直接删除系统文件（可能变砖/丢数据）",
+   "v": "重扫，「应用列表多路一致性」不再命中即闭环",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 展开本项，读「命中」子项的具体依据"
+    },
+    {
+     "k": "note",
+     "x": "② 按依据在设置/应用/模块管理器中定位对应对象"
+    },
+    {
+     "k": "note",
+     "x": "③ 停用/卸载/恢复原厂后重启，回本应用复验"
+    }
+   ]
+  },
+  {
+   "n": 138,
+   "t": "OBB 多路读视图一致性 (statx / newfstatat)",
+   "c": "root",
+   "a": "排查拦截 OBB 路径只读访问的模块 / 应用隐藏限制",
+   "g": "自身 OBB 路径三种只读视图不一致",
+   "b": "无需备份（只读探测）",
+   "s": "多为应用隐藏模块的 zygote 权限限制或防御性隐藏引起；先关限制再复测",
+   "v": "重扫，「OBB 多路读视图一致性 (statx / newfstatat)」变正常",
+   "st": [
+    {
+     "k": "note",
+     "x": "HMA-OSS → 对「天使」关闭「限制 zygote 权限」（除 INET_GID 外全开）后重启复测"
+    },
+    {
+     "k": "note",
+     "x": "或关闭/卸载试图阻止检测器扫盘的隐藏模块，再重测"
+    }
+   ]
+  },
+  {
+   "n": 139,
+   "t": "自身 OBB 目录可见性",
+   "c": "root",
+   "a": "按展开项的命中子项排查并消除异常环境",
+   "g": "自身 OBB 目录可见性",
+   "b": "先展开本项查看命中子项与检测依据；记录路径/包名/属性值",
+   "s": "只处理你确认的异常；不确定时不要直接删除系统文件（可能变砖/丢数据）",
+   "v": "重扫，「自身 OBB 目录可见性」不再命中即闭环",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 展开本项，读「命中」子项的具体依据"
+    },
+    {
+     "k": "note",
+     "x": "② 按依据在设置/应用/模块管理器中定位对应对象"
+    },
+    {
+     "k": "note",
+     "x": "③ 停用/卸载/恢复原厂后重启，回本应用复验"
+    }
+   ]
+  },
+  {
+   "n": 140,
+   "t": "dex2oat编译参数与产物审计",
+   "c": "root",
+   "a": "按展开项的命中子项排查并消除异常环境",
+   "g": "dex2oat编译参数与产物审计",
+   "b": "先展开本项查看命中子项与检测依据；记录路径/包名/属性值",
+   "s": "只处理你确认的异常；不确定时不要直接删除系统文件（可能变砖/丢数据）",
+   "v": "重扫，「dex2oat编译参数与产物审计」不再命中即闭环",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 展开本项，读「命中」子项的具体依据"
+    },
+    {
+     "k": "note",
+     "x": "② 按依据在设置/应用/模块管理器中定位对应对象"
+    },
+    {
+     "k": "note",
+     "x": "③ 停用/卸载/恢复原厂后重启，回本应用复验"
+    }
+   ]
+  },
+  {
+   "n": 141,
+   "t": "fdinfo mnt_id 采样一致性",
+   "c": "root",
+   "a": "关闭 USB 调试/临时挂载残留后复测",
+   "g": "fdinfo 的 mnt_id 与 mountinfo 不一致",
+   "b": "cat /proc/self/mountinfo > /sdcard/tianshi_backup/mountinfo_before.txt",
+   "s": "多数是 USB 调试残留或临时挂载引起，也可能误报；先关调试、重启再测",
+   "v": "重扫，「fdinfo mnt_id 采样一致性」变正常",
+   "st": [
+    {
+     "k": "exec",
+     "x": "settings put global adb_enabled 0"
+    },
+    {
+     "k": "note",
+     "x": "关闭无线调试；卸载/禁用会临时挂载的模块与调试工具（推荐 ADB-Trace-Cleaner 清理调试痕迹）"
+    },
+    {
+     "k": "manual",
+     "x": "[仅说明] 重启后复测"
+    }
+   ]
+  },
+  {
+   "n": 142,
+   "t": "framework.jar 映射 inode 一致性",
+   "c": "root",
+   "a": "移除对 framework.jar 的 overlay/替换挂载",
+   "g": "framework.jar maps inode ≠ stat inode",
+   "b": "cat /proc/self/maps > /sdcard/tianshi_backup/maps_before.txt; grep framework.jar /proc/self/mountinfo > /sdcard/tianshi_backup/fw_mount_before.txt",
+   "s": "framework.jar 被替换常来自系统修改模块/官改包；换回原厂 framework 前先确认能恢复",
+   "v": "重扫，「framework.jar 映射 inode 一致性」变正常",
+   "st": [
+    {
+     "k": "exec",
+     "x": "grep framework.jar /proc/self/mountinfo /proc/self/maps | head"
+    },
+    {
+     "k": "note",
+     "x": "找出替换 framework 的模块（magic mount/overlay）→ 卸载或关闭其系统挂载；重启复测"
+    },
+    {
+     "k": "note",
+     "x": "或刷回官方 system 分区镜像"
+    }
+   ]
+  },
+  {
+   "n": 143,
+   "t": "smaps 页驻留启发式 (MADV_COLD)",
+   "c": "root",
+   "a": "排查影响 smaps 页驻留/MADV_COLD 的隐藏模块或内核补丁",
+   "g": "smaps Referenced / MADV_COLD 回收",
+   "b": "无需备份（本项只读探测自己的匿名页）",
+   "s": "该项可能失效误报；以多测几次/换设备对照为主，不要直接动系统",
+   "v": "重扫，「smaps 页驻留启发式 (MADV_COLD)」变正常",
+   "st": [
+    {
+     "k": "exec",
+     "x": "cat /proc/self/smaps | grep -i Referenced | head"
+    },
+    {
+     "k": "note",
+     "x": "若 MADV_COLD 未生效：多测几次确认；排除 Zygisk/LSPosed 等注入模块后复测"
+    },
+    {
+     "k": "note",
+     "x": "仍如此则可能只是内核差异（本项仅启发式）"
+    }
+   ]
+  },
+  {
+   "n": 144,
+   "t": "多路读取语义一致性 (read fault)",
+   "c": "root",
+   "a": "按展开项的命中子项排查并消除异常环境",
+   "g": "多路读取语义一致性 (read fault)",
+   "b": "先展开本项查看命中子项与检测依据；记录路径/包名/属性值",
+   "s": "只处理你确认的异常；不确定时不要直接删除系统文件（可能变砖/丢数据）",
+   "v": "重扫，「多路读取语义一致性 (read fault)」不再命中即闭环",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 展开本项，读「命中」子项的具体依据"
+    },
+    {
+     "k": "note",
+     "x": "② 按依据在设置/应用/模块管理器中定位对应对象"
+    },
+    {
+     "k": "note",
+     "x": "③ 停用/卸载/恢复原厂后重启，回本应用复验"
+    }
+   ]
+  },
+  {
+   "n": 145,
+   "t": "属性值路径引用扫描",
+   "c": "root",
+   "a": "按展开项的命中子项排查并消除异常环境",
+   "g": "属性值路径引用扫描",
+   "b": "先展开本项查看命中子项与检测依据；记录路径/包名/属性值",
+   "s": "只处理你确认的异常；不确定时不要直接删除系统文件（可能变砖/丢数据）",
+   "v": "重扫，「属性值路径引用扫描」不再命中即闭环",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 展开本项，读「命中」子项的具体依据"
+    },
+    {
+     "k": "note",
+     "x": "② 按依据在设置/应用/模块管理器中定位对应对象"
+    },
+    {
+     "k": "note",
+     "x": "③ 停用/卸载/恢复原厂后重启，回本应用复验"
+    }
+   ]
+  },
+  {
+   "n": 146,
+   "t": "应用可见性来源 /第三方列表审计",
+   "c": "root",
+   "a": "按展开项的命中子项排查并消除异常环境",
+   "g": "应用可见性来源 /第三方列表审计",
+   "b": "先展开本项查看命中子项与检测依据；记录路径/包名/属性值",
+   "s": "只处理你确认的异常；不确定时不要直接删除系统文件（可能变砖/丢数据）",
+   "v": "重扫，「应用可见性来源 /第三方列表审计」不再命中即闭环",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 展开本项，读「命中」子项的具体依据"
+    },
+    {
+     "k": "note",
+     "x": "② 按依据在设置/应用/模块管理器中定位对应对象"
+    },
+    {
+     "k": "note",
+     "x": "③ 停用/卸载/恢复原厂后重启，回本应用复验"
+    }
+   ]
+  },
+  {
+   "n": 147,
+   "t": "检测器命名空间",
+   "c": "root",
+   "a": "按展开项的命中子项排查并消除异常环境",
+   "g": "检测器命名空间",
+   "b": "先展开本项查看命中子项与检测依据；记录路径/包名/属性值",
+   "s": "只处理你确认的异常；不确定时不要直接删除系统文件（可能变砖/丢数据）",
+   "v": "重扫，「检测器命名空间」不再命中即闭环",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 展开本项，读「命中」子项的具体依据"
+    },
+    {
+     "k": "note",
+     "x": "② 按依据在设置/应用/模块管理器中定位对应对象"
+    },
+    {
+     "k": "note",
+     "x": "③ 停用/卸载/恢复原厂后重启，回本应用复验"
+    }
+   ]
+  },
+  {
+   "n": 148,
+   "t": "系统分区数据挂载审计",
+   "c": "root",
+   "a": "按展开项的命中子项排查并消除异常环境",
+   "g": "系统分区数据挂载审计",
+   "b": "先展开本项查看命中子项与检测依据；记录路径/包名/属性值",
+   "s": "只处理你确认的异常；不确定时不要直接删除系统文件（可能变砖/丢数据）",
+   "v": "重扫，「系统分区数据挂载审计」不再命中即闭环",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 展开本项，读「命中」子项的具体依据"
+    },
+    {
+     "k": "note",
+     "x": "② 按依据在设置/应用/模块管理器中定位对应对象"
+    },
+    {
+     "k": "note",
+     "x": "③ 停用/卸载/恢复原厂后重启，回本应用复验"
+    }
+   ]
+  },
+  {
+   "n": 149,
+   "t": "进程调度优先级 / nice探针",
+   "c": "root",
+   "a": "按展开项的命中子项排查并消除异常环境",
+   "g": "进程调度优先级 / nice探针",
+   "b": "先展开本项查看命中子项与检测依据；记录路径/包名/属性值",
+   "s": "只处理你确认的异常；不确定时不要直接删除系统文件（可能变砖/丢数据）",
+   "v": "重扫，「进程调度优先级 / nice探针」不再命中即闭环",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 展开本项，读「命中」子项的具体依据"
+    },
+    {
+     "k": "note",
+     "x": "② 按依据在设置/应用/模块管理器中定位对应对象"
+    },
+    {
+     "k": "note",
+     "x": "③ 停用/卸载/恢复原厂后重启，回本应用复验"
+    }
+   ]
+  },
+  {
+   "n": 150,
+   "t": "原始有效期仍需被拒 (originationExpire)",
+   "c": "root",
+   "a": "按展开项的命中子项排查并消除异常环境",
+   "g": "原始有效期仍需被拒 (originationExpire)",
+   "b": "先展开本项查看命中子项与检测依据；记录路径/包名/属性值",
+   "s": "只处理你确认的异常；不确定时不要直接删除系统文件（可能变砖/丢数据）",
+   "v": "重扫，「原始有效期仍需被拒 (originationExpire)」不再命中即闭环",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 展开本项，读「命中」子项的具体依据"
+    },
+    {
+     "k": "note",
+     "x": "② 按依据在设置/应用/模块管理器中定位对应对象"
+    },
+    {
+     "k": "note",
+     "x": "③ 停用/卸载/恢复原厂后重启，回本应用复验"
+    }
+   ]
+  },
+  {
+   "n": 151,
+   "t": "APEX 挂载点审计",
+   "c": "root",
+   "a": "卸载/还原异常的 APEX 挂载",
+   "g": "/apex 下非官方来源的挂载",
+   "b": "cp /proc/self/mountinfo /sdcard/tianshi_backup/mountinfo_before.txt",
+   "s": "只动源不是 /dev/block 也不是 /system/apex 的 apex 挂载；系统自带 apex 不要 unmount，会系统崩",
+   "v": "重扫，「APEX 挂载点审计」变正常",
+   "st": [
+    {
+     "k": "exec",
+     "x": "grep ' /apex' /proc/self/mountinfo | head -20   # 看有没有源来自 /data、/tmp 的"
+    },
+    {
+     "k": "manual",
+     "x": "[需填写对象] umount /apex/<可疑名字>   # 只卸载可疑项"
+    },
+    {
+     "k": "manual",
+     "x": "[需填写对象] rm -f /data/apex/active/<同名>.apex 2>/dev/null"
+    }
+   ]
+  },
+  {
+   "n": 152,
+   "t": "APEX 模块清单与摘要",
+   "c": "root",
+   "a": "APEX 清单异常（被替换/缺失）—— 刷回原厂 system 或恢复备份",
+   "g": "/apex 目录清单",
+   "b": "ls -la /apex > /sdcard/tianshi_backup/apex_before.txt; ls /system/apex >> /sdcard/tianshi_backup/apex_before.txt",
+   "s": "system 分区无法直接改；只能刷原厂镜像，刷前确认机型",
+   "v": "重扫，「APEX 模块清单与摘要」变正常",
+   "st": [
+    {
+     "k": "exec",
+     "x": "ls /apex | wc -l; ls /system/apex | wc -l   # 对比官方应有数量"
+    },
+    {
+     "k": "note",
+     "x": "恢复：刷回原厂 system.img / 重刷完整包（fastboot flash system system.img）"
+    }
+   ]
+  },
+  {
+   "n": 153,
+   "t": "APEX 载荷与备份残留",
+   "c": "root",
+   "a": "删除残留的 apex 载荷/解压目录",
+   "g": "/data/apex/active、/data/apex/decompressed",
+   "b": "cp -a /data/apex/active /sdcard/tianshi_backup/apex_active_backup 2>/dev/null",
+   "s": "确认里面是本应用不需要的残留而不是系统正在用的 apex 引导包",
+   "v": "重扫，「APEX 载荷与备份残留」变正常",
+   "st": [
+    {
+     "k": "manual",
+     "x": "[已跳过] 该命令会删除系统 APEX 载荷，脚本不执行：ls -la /data/apex/active /data/apex/decompressed 2>/dev/null"
+    },
+    {
+     "k": "manual",
+     "x": "[已跳过] 该命令会删除系统 APEX 载荷，脚本不执行：rm -f /data/apex/active/*.apex 2>/dev/null; rm -rf /data/apex/decompressed/* 2>/dev/null"
+    }
+   ]
+  },
+  {
+   "n": 154,
+   "t": "环境文件痕迹 (XPrivacyLua / TWRP 等)",
+   "c": "root",
+   "a": "排查环境文件痕迹来源，确认是否安装了 XPrivacyLua / TWRP / Xposed Edge / Riru Clipboard / 隐私空间等",
+   "g": "/data/misc/hide_my_applist、/data/system/xlua、/storage/emulated/0/TWRP、/storage/emulated/TWRP、/data/system/xedge、/data/misc/clipboard、/data/system/cn.geektang.privacyspace",
+   "b": "先记下命中的具体路径与文件属主/时间；确认是本人有意保留的 TWRP 备份还是模块残留",
+   "s": "删除这些文件/目录只会清除对应残留，可能令对应模块/工具失效；不确定时不要直接删除 /data/system 下的内容",
+   "v": "重扫，「环境文件痕迹 (XPrivacyLua / TWRP 等)」不再命中",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 展开本项，看命中的路径（异常环境文件路径对照）"
+    },
+    {
+     "k": "note",
+     "x": "② 若装有 XPrivacyLua / Xposed Edge / Riru Clipboard / 隐私空间等模块：在 Root 管理器/LSPosed 管理器停用或卸载后重启"
+    },
+    {
+     "k": "note",
+     "x": "③ 若 /storage/emulated/0/TWRP 是本人旧 TWRP 备份：备份走或删除该目录（不是 root 的必需痕迹）"
+    },
+    {
+     "k": "note",
+     "x": "④ 回本应用重扫复验（本应用不自动重扫）"
+    }
+   ]
+  },
+  {
+   "n": 155,
+   "t": "应用列表多通道一致性",
+   "c": "root",
+   "a": "排查隐藏/篡改应用列表的模块与 Hook，让各通道返回一致",
+   "g": "getInstalledApplications / getInstalledPackages / queryIntentActivities / PackageUid / InstallSourceInfo / LaunchIntent 的差异",
+   "b": "先记录差异数量与可疑包名（展开子项）；截图当前应用隐藏/作用域配置",
+   "s": "HMA-OSS / Shamiko / LSPosed 作用域或隐藏模板可能只拦截部分 API；不要为通过检测而盲目卸载正常应用，先备份配置",
+   "v": "重扫，「应用列表多通道一致性」不再命中",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 展开本项，看五条通道的计数与差异（Applications↔Packages、Launcher/Uid/来源/启动 Intent）"
+    },
+    {
+     "k": "note",
+     "x": "② 检查 HMA-OSS / 隐藏模块是否只对部分 API 生效；先对本次应用关闭隐藏模板或改回一致作用域"
+    },
+    {
+     "k": "note",
+     "x": "③ 停用可疑的列表隐藏 Hook / 模块后重启，回本应用复扫"
+    },
+    {
+     "k": "note",
+     "x": "④ 正常设备这些通道应一致（本应用不自动重扫，需要重开进程）"
+    }
+   ]
+  },
+  {
+   "n": 156,
+   "t": "su 实际执行",
+   "c": "root",
+   "a": "行为性判据：su 能拿到 uid=0——不能删，只能撤销授权或换策略",
+   "g": "su -c id 返回 uid=0",
+   "b": "无需备份；撤销授权后可在管理器里随时重新授权",
+   "s": "确认是你要给这个应用的授权；撤销后本应用就检测不到 root 行为了",
+   "v": "重扫后该项应为「正常/跳过」",
+   "st": [
+    {
+     "k": "exec",
+     "x": "su -c id   # 返回 uid=0 代表本应用已获得 root"
+    },
+    {
+     "k": "note",
+     "x": "撤销：KernelSU/Magisk 管理器 → 超级用户 → 找到本应用 → 删除授权"
+    },
+    {
+     "k": "note",
+     "x": "或者：本应用 → 设置 → 关闭「su 实际执行」项（不改系统）"
+    }
+   ]
+  },
+  {
+   "n": 157,
+   "t": "内核模块表 (/proc/modules)",
+   "c": "root",
+   "a": "内核模块里发现 kernelsu/apatch/susfs —— 隐藏或换内核",
+   "g": "/proc/modules",
+   "b": "cat /proc/modules > /sdcard/tianshi_backup/modules_before.txt",
+   "s": "内核模块不是文件，rmmod 会让 root 失效甚至崩溃；优先用 susfs/Shamiko 隐藏",
+   "v": "重扫，「内核模块表」变正常",
+   "st": [
+    {
+     "k": "exec",
+     "x": "cat /proc/modules | grep -iE 'kernelsu|ksu|susfs|apatch|magisk'"
+    },
+    {
+     "k": "note",
+     "x": "隐藏：susfs 开启后对 /proc/modules 做 SUS_KSTAT 过滤（模块名不可见）"
+    },
+    {
+     "k": "note",
+     "x": "或者：KernelSU 设置里开启「隐藏」+ 重启；彻底方案：刷回官方内核"
+    }
+   ]
+  },
+  {
+   "n": 158,
+   "t": "内核符号表 (/proc/kallsyms)",
+   "c": "root",
+   "a": "隐藏/屏蔽 kallsyms 里的 root 内核符号",
+   "g": "/proc/kallsyms",
+   "b": "cat /proc/kallsyms > /sdcard/tianshi_backup/kallsyms_before.txt 2>/dev/null",
+   "s": "不要改内核代码；先确认 kptr_restrict 修改不影响其他调试功能",
+   "v": "重扫，「内核符号表」变正常",
+   "st": [
+    {
+     "k": "exec",
+     "x": "grep -iE 'kernelsu|ksu_|susfs|apatch' /proc/kallsyms | head"
+    },
+    {
+     "k": "exec",
+     "x": "echo 2 > /proc/sys/kernel/kptr_restrict   # 让普通应用读不到符号地址"
+    },
+    {
+     "k": "note",
+     "x": "或 susfs 的 SUS_KSTAT / kallsyms 过滤规则隐藏 ksu_/susfs 符号"
+    }
+   ]
+  },
+  {
+   "n": 159,
+   "t": "内核模块目录 (/sys/module)",
+   "c": "root",
+   "a": "隐藏 /sys/module 下的 root 模块目录",
+   "g": "/sys/module/kernelsu、/sys/module/susfs 等",
+   "b": "ls /sys/module > /sdcard/tianshi_backup/sys_module_before.txt",
+   "s": "不要 rm 掉 /sys 下任何目录（只读、写了会报错）；这里只能隐藏",
+   "v": "重扫，「内核模块目录」变正常",
+   "st": [
+    {
+     "k": "exec",
+     "x": "ls /sys/module | grep -iE 'kernelsu|ksu|susfs|apatch|magisk'"
+    },
+    {
+     "k": "note",
+     "x": "隐藏：susfs 的 SUS_PATH 规则加 /sys/module/<名字>，或 SUS_KSTAT 过滤"
+    },
+    {
+     "k": "note",
+     "x": "确认隐藏生效：ls /sys/module | wc -l 与之前对比"
+    }
+   ]
+  },
+  {
+   "n": 160,
+   "t": "内核配置 (/proc/config.gz)",
+   "c": "root",
+   "a": "记录内核配置块（KPROBES/OVERLAY）→ 评估后刷回官方内核",
+   "g": "/proc/config.gz",
+   "b": "zcat /proc/config.gz > /sdcard/tianshi_backup/kernel_config.txt 2>/dev/null",
+   "s": "配置文件本身只读，不要改它；如要回退，刷原厂 boot.img",
+   "v": "重扫，「内核配置」变正常",
+   "st": [
+    {
+     "k": "exec",
+     "x": "zcat /proc/config.gz | grep -E 'CONFIG_(KPROBES|OVERLAY_FS|KALLSYMS)'"
+    },
+    {
+     "k": "note",
+     "x": "若设备已解锁，刷原厂 boot：dd if=stock_boot.img of=/dev/block/by-name/boot（谨慎）"
+    }
+   ]
+  },
+  {
+   "n": 161,
+   "t": "内核 taint 与模块加载状态",
+   "c": "root",
+   "a": "内核 taint 标记被置位 —— 记录并评估是否需要刷回官方内核",
+   "g": "/proc/sys/kernel/tainted",
+   "b": "cat /proc/sys/kernel/tainted > /sdcard/tianshi_backup/tainted_before.txt",
+   "s": "tainted 位是内核行为记录，改不了；不要盲目写 /proc/sys",
+   "v": "重扫，「内核 taint」变正常",
+   "st": [
+    {
+     "k": "exec",
+     "x": "cat /proc/sys/kernel/tainted"
+    },
+    {
+     "k": "note",
+     "x": "复位只能重启；若是模块引起，卸载模块后重启即可"
+    }
+   ]
+  },
+  {
+   "n": 162,
+   "t": "Root 管理器 / 包名探测",
+   "c": "root",
+   "a": "隐藏或卸载 root 管理器/辅助器（词条：包名、组件、APK 路径）",
+   "g": "管理器包名与标签",
+   "b": "pm list packages -3 > /sdcard/tianshi_backup/packages_before.txt",
+   "s": "确认要卸载的是你自己装的管理器；卸载前导出它的模块/配置；可用 pm install-existing <包名> 恢复",
+   "v": "重扫，「Root 管理器 / 包名探测」变正常",
+   "st": [
+    {
+     "k": "exec",
+     "x": "pm list packages -3 | grep -iE 'magisk|kernelsu|ksu|apatch|lsposed|scene|vtools|hide|hma|shamiko'"
+    },
+    {
+     "k": "manual",
+     "x": "[需填写对象] pm uninstall --user 0 <包名>   # 只卸载到用户 0，可恢复"
+    },
+    {
+     "k": "note",
+     "x": "不卸载的话：用 HMA/隐藏应用列表 把本应用加入隐藏名单"
+    }
+   ]
+  },
+  {
+   "n": 163,
+   "t": "Root 隐藏/对抗类应用",
+   "c": "root",
+   "a": "隐藏或卸载 root 隐藏/对抗类应用（HMA 等）",
+   "g": "HMA-OSS 等对抗应用",
+   "b": "pm list packages | grep -iE 'hma|hide|shamiko' > /sdcard/tianshi_backup/hideapps_before.txt",
+   "s": "卸载前导出 HMA 的配置（它里面可能有隐藏列表）；也可用 pm install-existing 恢复",
+   "v": "重扫，「Root 隐藏/对抗类应用」变正常",
+   "st": [
+    {
+     "k": "exec",
+     "x": "pm list packages | grep -iE 'hma|hide|shamiko'"
+    },
+    {
+     "k": "exec",
+     "x": "pm uninstall --user 0 org.frknkrc44.hma_oss   # 可恢复"
+    },
+    {
+     "k": "note",
+     "x": "或者：把本应用从隐藏名单里去掉 / 用 HMA 把本应用也隐藏"
+    }
+   ]
+  },
+  {
+   "n": 164,
+   "t": "应用组件与标签关键词扫描",
+   "c": "root",
+   "a": "卸载/隐藏带 root 关键词组件的应用",
+   "g": "组件名/标签含 magisk/kernelsu/xposed 等",
+   "b": "pm list packages -3 > /sdcard/tianshi_backup/packages_before.txt; dumpsys package <包名> > /sdcard/tianshi_backup/dump_pkg.txt",
+   "s": "确认该组件不是本应用或系统必需组件；卸载前导出配置",
+   "v": "重扫，该项变正常",
+   "st": [
+    {
+     "k": "manual",
+     "x": "[需填写对象] dumpsys package <包名> | grep -iE 'magisk|kernelsu|xposed|zygisk|apatch'"
+    },
+    {
+     "k": "manual",
+     "x": "[需填写对象] pm uninstall --user 0 <包名>"
+    },
+    {
+     "k": "note",
+     "x": "不能卸载的：用 HMA/隐藏应用列表 把本应用隐藏，或把该应用冻结：pm disable-user --user 0 <包名>"
+    }
+   ]
+  },
+  {
+   "n": 165,
+   "t": "风险应用组件扫描",
+   "c": "root",
+   "a": "卸载/隐藏带 root 关键词组件的应用",
+   "g": "组件名/标签含 magisk/kernelsu/xposed 等",
+   "b": "pm list packages -3 > /sdcard/tianshi_backup/packages_before.txt; dumpsys package <包名> > /sdcard/tianshi_backup/dump_pkg.txt",
+   "s": "确认该组件不是本应用或系统必需组件；卸载前导出配置",
+   "v": "重扫，该项变正常",
+   "st": [
+    {
+     "k": "manual",
+     "x": "[需填写对象] dumpsys package <包名> | grep -iE 'magisk|kernelsu|xposed|zygisk|apatch'"
+    },
+    {
+     "k": "manual",
+     "x": "[需填写对象] pm uninstall --user 0 <包名>"
+    },
+    {
+     "k": "note",
+     "x": "不能卸载的：用 HMA/隐藏应用列表 把本应用隐藏，或把该应用冻结：pm disable-user --user 0 <包名>"
+    }
+   ]
+  },
+  {
+   "n": 166,
+   "t": "已安装应用 APK 路径关键词扫描",
+   "c": "root",
+   "a": "清理 APK 路径里的 root 关键词痕迹",
+   "g": "/data/app/.../含 magisk|ksu 的目录名",
+   "b": "ls -la /data/app > /sdcard/tianshi_backup/data_app_before.txt",
+   "s": "不要直接 rm 已安装的 APK，会导致应用崩溃；先卸载再清目录",
+   "v": "重扫，该项变正常",
+   "st": [
+    {
+     "k": "exec",
+     "x": "pm list packages -3 --show-versioncode | head"
+    },
+    {
+     "k": "manual",
+     "x": "[需填写对象] pm uninstall --user 0 <包名>   # 卸载对应应用后残留目录自动清掉"
+    },
+    {
+     "k": "exec",
+     "x": "ls -ld /data/app/*/* | grep -iE 'magisk|ksu|xposed'"
+    },
+    {
+     "k": "note",
+     "x": "顽固残留：rm -rf /data/app/<dir>（先确认没有应用在用）"
+    }
+   ]
+  },
+  {
+   "n": 167,
+   "t": "本应用自身完整性 (可调试 / 签名)",
+   "c": "root",
+   "a": "用正式密钥重新签名（勿用 debug 签名）",
+   "g": "本应用 debuggable/签名状态",
+   "b": "备份 keystore：cp keystore/angel.keystore /sdcard/tianshi_backup/",
+   "s": "改签名要卸载重装，先备份应用数据（shared_prefs）",
+   "v": "重扫，该项变正常",
+   "st": [
+    {
+     "k": "note",
+     "x": "用 tools/build_manual.sh 里的 apksigner --ks keystore/angel.keystore 重新签名并卸载重装"
+    }
+   ]
+  },
+  {
+   "n": 168,
+   "t": "线程/调度模块特征 (AppOpt / Encore)",
+   "c": "root",
+   "a": "卸载 Encore Tweaks 等线程/调度类模块",
+   "g": "/dev/cpuset/AppOpt、/data/encore/*、/system/bin/encore_profiler 等",
+   "b": "ls -la /dev/cpuset /data/encore /data/local/tmp > /sdcard/tianshi_backup/sched_before.txt 2>/dev/null",
+   "s": "此类条目多为概率命中，先重启复测确认；删除前确认模块不是系统自带调度服务",
+   "v": "重扫，「线程/调度模块特征 (AppOpt / Encore)」变正常",
+   "st": [
+    {
+     "k": "exec",
+     "x": "ls -la /dev/cpuset/AppOpt /data/encore /system/bin/encore_profiler 2>/dev/null"
+    },
+    {
+     "k": "note",
+     "x": "在模块管理器里卸载 Encore Tweaks 及相关调度/线程优化模块后重启复测"
+    }
+   ]
+  },
+  {
+   "n": 169,
+   "t": "风险包名双通道扫描 (85 包)",
+   "c": "root",
+   "a": "卸载或用应用隐藏模块隐藏风险应用",
+   "g": "85 条风险包名（pm 通道 + Android/data 目录通道）",
+   "b": "pm list packages > /sdcard/tianshi_backup/packages_before.txt",
+   "s": "先确认是你要保留的工具还是外挂/风险应用；隐藏后 pm 通道与目录通道都要清",
+   "v": "重扫，「风险包名双通道扫描 (85 包)」变正常",
+   "st": [
+    {
+     "k": "exec",
+     "x": "pm list packages | grep -Ff 风险包名清单"
+    },
+    {
+     "k": "manual",
+     "x": "[需填写对象] pm uninstall --user 0 <命中包名>   # 确认后卸载"
+    },
+    {
+     "k": "note",
+     "x": "或应用隐藏模块（HMA-OSS）黑名单模式：把命中的应用对本应用隐藏；目录通道仍命中时删 /sdcard/Android/data/<包名>"
+    },
+    {
+     "k": "note",
+     "x": "零宽字符夹带目录名按 U+200B/200C/200D/FEFF 归一化后再比对（FuseFixer 可修读取限制）"
+    }
+   ]
+  },
+  {
+   "n": 170,
+   "t": "本进程 GID 3009 (AID_READPROC) 缺失",
+   "c": "root",
+   "a": "核对 GID 3009 (AID_READPROC) 是否缺失；区分隐藏模块限制与 ROM 基线（OPD2404 实测属系统基线）",
+   "g": "本进程 Groups 缺 3009",
+   "b": "grep '^Groups:' /proc/self/status > /sdcard/tianshi_backup/groups_before.txt",
+   "s": "GID 3009 是读 /proc 的补充组；本机 ColorOS/Android 15 的第三方应用（微信/QQ/云音乐等）Groups 同样没有 3009，且 zygote64 自身带 3009；禁用 HMA-OSS 并重启后实测仍无 3009 → 属 ROM 基线/误报，脚本无法也不应改进程组；只有同机其它 App 都有 3009 而本应用没有时才考虑隐藏模块限制",
+   "v": "重扫，「本进程 GID 3009 (AID_READPROC) 缺失」变正常（ROM 基线时不会变正常）",
+   "st": [
+    {
+     "k": "exec",
+     "x": "grep '^Groups:' /proc/self/status; id"
+    },
+    {
+     "k": "exec",
+     "x": "ps -A -o PID,NAME | grep -E 'zygote|tianshi'"
+    },
+    {
+     "k": "note",
+     "x": "若同机其它第三方 App（微信/QQ/云音乐）Groups 也没有 3009：属 ROM 基线，无需处理、脚本不改"
+    },
+    {
+     "k": "note",
+     "x": "若只有本应用缺失：HMA-OSS → 对「天使」关闭「限制 zygote 权限」后重启复测；仍不行再更新 HMA-OSS"
+    }
+   ]
+  },
+  {
+   "n": 1,
+   "t": "native 库加载路径审计",
+   "c": "hook",
+   "a": "按展开项的命中子项排查并消除异常环境",
+   "g": "native 库加载路径审计",
+   "b": "先展开本项查看命中子项与检测依据；记录路径/包名/属性值",
+   "s": "只处理你确认的异常；不确定时不要直接删除系统文件（可能变砖/丢数据）",
+   "v": "重扫，「native 库加载路径审计」不再命中即闭环",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 展开本项，读「命中」子项的具体依据"
+    },
+    {
+     "k": "note",
+     "x": "② 按依据在设置/应用/模块管理器中定位对应对象"
+    },
+    {
+     "k": "note",
+     "x": "③ 停用/卸载/恢复原厂后重启，回本应用复验"
+    }
+   ]
+  },
+  {
+   "n": 2,
+   "t": "系统 SO篡改 / ELF完整性",
+   "c": "hook",
+   "a": "按展开项的命中子项排查并消除异常环境",
+   "g": "系统 SO篡改 / ELF完整性",
+   "b": "先展开本项查看命中子项与检测依据；记录路径/包名/属性值",
+   "s": "只处理你确认的异常；不确定时不要直接删除系统文件（可能变砖/丢数据）",
+   "v": "重扫，「系统 SO篡改 / ELF完整性」不再命中即闭环",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 展开本项，读「命中」子项的具体依据"
+    },
+    {
+     "k": "note",
+     "x": "② 按依据在设置/应用/模块管理器中定位对应对象"
+    },
+    {
+     "k": "note",
+     "x": "③ 停用/卸载/恢复原厂后重启，回本应用复验"
+    }
+   ]
+  },
+  {
+   "n": 3,
+   "t": "YukiZygisk专项扫描",
+   "c": "hook",
+   "a": "按展开项的命中子项排查并消除异常环境",
+   "g": "YukiZygisk专项扫描",
+   "b": "先展开本项查看命中子项与检测依据；记录路径/包名/属性值",
+   "s": "只处理你确认的异常；不确定时不要直接删除系统文件（可能变砖/丢数据）",
+   "v": "重扫，「YukiZygisk专项扫描」不再命中即闭环",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 展开本项，读「命中」子项的具体依据"
+    },
+    {
+     "k": "note",
+     "x": "② 按依据在设置/应用/模块管理器中定位对应对象"
+    },
+    {
+     "k": "note",
+     "x": "③ 停用/卸载/恢复原厂后重启，回本应用复验"
+    }
+   ]
+  },
+  {
+   "n": 4,
+   "t": "Zygisk系统 /数据节点审计",
+   "c": "hook",
+   "a": "按展开项的命中子项排查并消除异常环境",
+   "g": "Zygisk系统 /数据节点审计",
+   "b": "先展开本项查看命中子项与检测依据；记录路径/包名/属性值",
+   "s": "只处理你确认的异常；不确定时不要直接删除系统文件（可能变砖/丢数据）",
+   "v": "重扫，「Zygisk系统 /数据节点审计」不再命中即闭环",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 展开本项，读「命中」子项的具体依据"
+    },
+    {
+     "k": "note",
+     "x": "② 按依据在设置/应用/模块管理器中定位对应对象"
+    },
+    {
+     "k": "note",
+     "x": "③ 停用/卸载/恢复原厂后重启，回本应用复验"
+    }
+   ]
+  },
+  {
+   "n": 5,
+   "t": "BPF / eBPF伪装审计",
+   "c": "hook",
+   "a": "按展开项的命中子项排查并消除异常环境",
+   "g": "BPF / eBPF伪装审计",
+   "b": "先展开本项查看命中子项与检测依据；记录路径/包名/属性值",
+   "s": "只处理你确认的异常；不确定时不要直接删除系统文件（可能变砖/丢数据）",
+   "v": "重扫，「BPF / eBPF伪装审计」不再命中即闭环",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 展开本项，读「命中」子项的具体依据"
+    },
+    {
+     "k": "note",
+     "x": "② 按依据在设置/应用/模块管理器中定位对应对象"
+    },
+    {
+     "k": "note",
+     "x": "③ 停用/卸载/恢复原厂后重启，回本应用复验"
+    }
+   ]
+  },
+  {
+   "n": 6,
+   "t": "netlink / sock_diag通道审计",
+   "c": "hook",
+   "a": "按展开项的命中子项排查并消除异常环境",
+   "g": "netlink / sock_diag通道审计",
+   "b": "先展开本项查看命中子项与检测依据；记录路径/包名/属性值",
+   "s": "只处理你确认的异常；不确定时不要直接删除系统文件（可能变砖/丢数据）",
+   "v": "重扫，「netlink / sock_diag通道审计」不再命中即闭环",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 展开本项，读「命中」子项的具体依据"
+    },
+    {
+     "k": "note",
+     "x": "② 按依据在设置/应用/模块管理器中定位对应对象"
+    },
+    {
+     "k": "note",
+     "x": "③ 停用/卸载/恢复原厂后重启，回本应用复验"
+    }
+   ]
+  },
+  {
+   "n": 7,
+   "t": "Thanon隐藏 Binder服务探测",
+   "c": "hook",
+   "a": "按展开项的命中子项排查并消除异常环境",
+   "g": "Thanon隐藏 Binder服务探测",
+   "b": "先展开本项查看命中子项与检测依据；记录路径/包名/属性值",
+   "s": "只处理你确认的异常；不确定时不要直接删除系统文件（可能变砖/丢数据）",
+   "v": "重扫，「Thanon隐藏 Binder服务探测」不再命中即闭环",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 展开本项，读「命中」子项的具体依据"
+    },
+    {
+     "k": "note",
+     "x": "② 按依据在设置/应用/模块管理器中定位对应对象"
+    },
+    {
+     "k": "note",
+     "x": "③ 停用/卸载/恢复原厂后重启，回本应用复验"
+    }
+   ]
+  },
+  {
+   "n": 8,
+   "t": "可执行段内存 CRC 一致性 (Malicious Hook)",
+   "c": "hook",
+   "a": "移除改写 libc/libart 可执行段内存的 Hook 模块",
+   "g": "libc.so / libart.so 等 r-x 段",
+   "b": "cat /proc/self/maps > /sdcard/tianshi_backup/maps_before.txt",
+   "s": "有 Zygisk/LSPosed 等注入本来就可能改内存；先看展开命中的是哪个库，再调对应模块作用域",
+   "v": "重扫，「可执行段内存 CRC 一致性 (Malicious Hook)」变正常",
+   "st": [
+    {
+     "k": "exec",
+     "x": "grep -E 'libc\\.so|libart\\.so|libandroid_runtime\\.so' /proc/self/maps"
+    },
+    {
+     "k": "note",
+     "x": "在 Zygisk 实现模块 / LSPosed 里把本应用从作用域移除（或排除列表加入本应用），重启复测"
+    },
+    {
+     "k": "note",
+     "x": "更新 Zygisk 实现模块（Zygisk-Next / ReZygisk）与 Xposed 模块到最新；仍命中则刷回官方 boot/system"
+    }
+   ]
+  },
+  {
+   "n": 9,
+   "t": "Zygisk 栈标记 (MAGISK_INJ_1)",
+   "c": "hook",
+   "a": "升级或关闭 Zygisk 实现，清除栈上 MAGISK_INJ_1 残留",
+   "g": "[stack] 末端 1000 字节",
+   "b": "cat /proc/self/maps > /sdcard/tianshi_backup/maps_before.txt",
+   "s": "关 Zygisk 会让所有 Zygisk 模块失效；先确认依赖的隐藏模块能否不用",
+   "v": "重扫，「Zygisk 栈标记 (MAGISK_INJ_1)」变正常",
+   "st": [
+    {
+     "k": "exec",
+     "x": "cat /proc/self/maps | grep -iE 'zygisk|magisk'"
+    },
+    {
+     "k": "note",
+     "x": "Magisk：设置里关闭 Zygisk 后重启；或升级到最新 ZygiskNext/ReZygisk 模块后重启复测"
+    },
+    {
+     "k": "note",
+     "x": "或把本应用加入 Zygisk 排除/卸载列表（如 Shamiko 白名单）"
+    }
+   ]
+  },
+  {
+   "n": 10,
+   "t": "模块残留物证扫描 (Evil Service)",
+   "c": "hook",
+   "a": "清理 /data/local/tmp 等目录的模块残留关键词物证",
+   "g": "shamiko / sandhook / pumpcin / tricky / sui 残留目录名",
+   "b": "ls -la /data/local/tmp /data/misc /data/system > /sdcard/tianshi_backup/residue_before.txt 2>/dev/null",
+   "s": "这些是模块卸载后的残留物证，不是正在运行的服务；删前确认不是当前仍在用的模块目录",
+   "v": "重扫，「模块残留物证扫描 (Evil Service)」变正常",
+   "st": [
+    {
+     "k": "exec",
+     "x": "ls -la /data/local/tmp | grep -iE 'shamiko|sandhook|pumpcin|tricky|sui|suidaemon'"
+    },
+    {
+     "k": "manual",
+     "x": "[需填写对象] su -c rm -rf /data/local/tmp/<命中项>   # 逐项确认后删除，重启复测"
+    },
+    {
+     "k": "note",
+     "x": "binderfs 条目 >3 多为常规设备误报，可先忽略（该判据最容易误报）"
+    }
+   ]
+  },
+  {
+   "n": 11,
+   "t": "JNI 函数表指针归属 libart (Evil Module)",
+   "c": "hook",
+   "a": "移除/更新对 libart 的 Hook 模块（Zygisk / LSPosed / Xposed）",
+   "g": "JNIEnv 函数表指针不在 libart.so 映射",
+   "b": "cat /proc/self/maps > /sdcard/tianshi_backup/maps_before.txt",
+   "s": "JNI 函数表被 hook 可能来自任意注入模块；先看 maps 里 libart 相关异常映射，再按作用域排除本应用",
+   "v": "重扫，「JNI 函数表指针归属 libart (Evil Module)」变正常",
+   "st": [
+    {
+     "k": "exec",
+     "x": "grep -i 'libart' /proc/self/maps | head"
+    },
+    {
+     "k": "note",
+     "x": "Zygisk 实现模块排除本应用；LSPosed 作用域取消本应用；更新 Zygisk Next / LSPosed 到最新"
+    },
+    {
+     "k": "note",
+     "x": "若仍命中：卸载可疑注入模块或刷回官方 boot/system"
+    }
+   ]
+  },
+  {
+   "n": 12,
+   "t": "JNI 函数表逐项指针归属",
+   "c": "hook",
+   "a": "移除/更新注入 libart 函数表的 Hook 模块",
+   "g": "JNINativeInterface 中个别函数指针不在 libart 映射",
+   "b": "cat /proc/self/maps > /sdcard/tianshi_backup/maps_before.txt",
+   "s": "先看被点名的索引对应哪个 JNI 函数，确认是否属于合法第三方库；常用注入模块都可能改这里",
+   "v": "重扫，「JNI 函数表逐项指针归属」变正常",
+   "st": [
+    {
+     "k": "note",
+     "x": "把本应用移出 Zygisk / LSPosed 作用域，更新到最新版后重启复测"
+    },
+    {
+     "k": "note",
+     "x": "仍命中则卸载可疑注入模块，或刷回官方 boot/system"
+    }
+   ]
+  },
+  {
+   "n": 13,
+   "t": "环境模块 · ZygiskNext",
+   "c": "hook",
+   "a": "停用/移除环境模块 ZygiskNext，清理残留后重启复验",
+   "g": "环境模块 · ZygiskNext（模块文件 / 进程 / 挂载 / 属性 / /data/local/tmp 残留）",
+   "b": "先截图当前模块列表与作用域；不要直接删除 /data/adb/modules 下目录，在管理器里停用/移除更安全",
+   "s": "关闭 ZygiskNext 可能让依赖它的隐藏/改机功能失效；确认不是系统组件后操作",
+   "v": "重扫，「环境模块 · ZygiskNext」不再命中",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 打开 Root 管理器（Magisk / KernelSU / APatch）→ 模块，找到 ZygiskNext 对应模块"
+    },
+    {
+     "k": "note",
+     "x": "② 关闭/停用（或移除后重启）；只对本应用关闭作用域也可以先试"
+    },
+    {
+     "k": "note",
+     "x": "③ 清理 /data/local/tmp 下同名残留文件与 /data/adb 下残留目录（先备份）"
+    },
+    {
+     "k": "note",
+     "x": "④ 重启后回本应用重扫复验"
+    }
+   ]
+  },
+  {
+   "n": 14,
+   "t": "环境模块 · LSPosed",
+   "c": "hook",
+   "a": "停用/移除环境模块 LSPosed，清理残留后重启复验",
+   "g": "环境模块 · LSPosed（模块文件 / 进程 / 挂载 / 属性 / /data/local/tmp 残留）",
+   "b": "先截图当前模块列表与作用域；不要直接删除 /data/adb/modules 下目录，在管理器里停用/移除更安全",
+   "s": "关闭 LSPosed 可能让依赖它的隐藏/改机功能失效；确认不是系统组件后操作",
+   "v": "重扫，「环境模块 · LSPosed」不再命中",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 打开 Root 管理器（Magisk / KernelSU / APatch）→ 模块，找到 LSPosed 对应模块"
+    },
+    {
+     "k": "note",
+     "x": "② 关闭/停用（或移除后重启）；只对本应用关闭作用域也可以先试"
+    },
+    {
+     "k": "note",
+     "x": "③ 清理 /data/local/tmp 下同名残留文件与 /data/adb 下残留目录（先备份）"
+    },
+    {
+     "k": "note",
+     "x": "④ 重启后回本应用重扫复验"
+    }
+   ]
+  },
+  {
+   "n": 15,
+   "t": "反外挂 · 注入框架映射痕迹",
+   "c": "hook",
+   "a": "停用注入框架（ZygiskNext / LSPosed / Frida 等）与 /data/adb dex 残留",
+   "g": "maps：zn_tls_alloc / uprobes / frida / lsplant / dobby / shadowhook / libaorus / anticheat_expert",
+   "b": "先在 Root 管理器里截图模块列表与作用域；不要直接删除系统分区文件",
+   "s": "关闭 Zygisk/LSPosed 等会让依赖的模块失效；Frida 服务需先结束进程",
+   "v": "重扫，「反外挂 · 注入框架映射痕迹」不再命中",
+   "st": [
+    {
+     "k": "note",
+     "x": "① Root 管理器 → 模块：停用 ZygiskNext / LSPosed / 相关注入模块，重启"
+    },
+    {
+     "k": "note",
+     "x": "② 如命中 frida：停掉 frida-server 进程，删除 /data/local/tmp/frida-server*"
+    },
+    {
+     "k": "note",
+     "x": "③ LSPosed 里取消作用域；卸载可疑模块后重启再复验"
+    }
+   ]
+  },
+  {
+   "n": 16,
+   "t": "已删除/匿名可执行映射",
+   "c": "hook",
+   "a": "按展开项的命中子项排查并消除异常环境",
+   "g": "已删除/匿名可执行映射",
+   "b": "先展开本项查看命中子项与检测依据；记录路径/包名/属性值",
+   "s": "只处理你确认的异常；不确定时不要直接删除系统文件（可能变砖/丢数据）",
+   "v": "重扫，「已删除/匿名可执行映射」不再命中即闭环",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 展开本项，读「命中」子项的具体依据"
+    },
+    {
+     "k": "note",
+     "x": "② 按依据在设置/应用/模块管理器中定位对应对象"
+    },
+    {
+     "k": "note",
+     "x": "③ 停用/卸载/恢复原厂后重启，回本应用复验"
+    }
+   ]
+  },
+  {
+   "n": 17,
+   "t": "环境变量注入 (LD_PRELOAD)",
+   "c": "hook",
+   "a": "按展开项的命中子项排查并消除异常环境",
+   "g": "环境变量注入 (LD_PRELOAD)",
+   "b": "先展开本项查看命中子项与检测依据；记录路径/包名/属性值",
+   "s": "只处理你确认的异常；不确定时不要直接删除系统文件（可能变砖/丢数据）",
+   "v": "重扫，「环境变量注入 (LD_PRELOAD)」不再命中即闭环",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 展开本项，读「命中」子项的具体依据"
+    },
+    {
+     "k": "note",
+     "x": "② 按依据在设置/应用/模块管理器中定位对应对象"
+    },
+    {
+     "k": "note",
+     "x": "③ 停用/卸载/恢复原厂后重启，回本应用复验"
+    }
+   ]
+  },
+  {
+   "n": 18,
+   "t": "内存映射审计 (/proc/self/maps)",
+   "c": "hook",
+   "a": "清理 /proc/self/maps 里的注入映射 —— 关闭注入模块或重启到无模块",
+   "g": "/proc/self/maps 中的 /data 可执行映射、anon 映射",
+   "b": "cat /proc/self/maps > /sdcard/tianshi_backup/maps_before.txt（先在模块关闭前后各存一份对比）",
+   "s": "maps 是只读的，只能通过关模块/重启改变；不要试图手改",
+   "v": "重扫，该项变正常",
+   "st": [
+    {
+     "k": "exec",
+     "x": "grep -E '\\sx' /proc/self/maps | grep -E '/data|\\[anon' | head"
+    },
+    {
+     "k": "note",
+     "x": "若命中的是 /data/dalvik-cache/arm64/my_bigball@app@WebViewGoogle64CN@...：这是系统 WebView 的优化 dex（云音乐/微信等 App 同样会映射），属系统正常映射/误报，脚本无法也不应删除"
+    },
+    {
+     "k": "note",
+     "x": "真正来自注入的 /data/*.so 或匿名可执行映射：关闭 Zygisk/LSPosed/HMA 等注入模块后重启；或 KernelSU → 隐藏应用"
+    }
+   ]
+  },
+  {
+   "n": 19,
+   "t": "线程名 / 栈帧扫描",
+   "c": "hook",
+   "a": "隐藏 Hook 线程名/栈帧 —— 关注入模块",
+   "g": "线程名与栈帧里的 Hook 痕迹",
+   "b": "无需备份",
+   "s": "关模块会失去对应功能，确认后再关",
+   "v": "重扫，该项变正常",
+   "st": [
+    {
+     "k": "note",
+     "x": "关闭 Zygisk/LSPosed/Frida 等注入模块后重启"
+    },
+    {
+     "k": "note",
+     "x": "或 LSPosed → 隐藏 → 勾选本应用"
+    }
+   ]
+  },
+  {
+   "n": 20,
+   "t": "环境变量注入痕迹",
+   "c": "hook",
+   "a": "清理环境变量里的 root 标记",
+   "g": "/proc/self/environ、BOOTCLASSPATH 等",
+   "b": "tr '\\0' '\\n' < /proc/self/environ > /sdcard/tianshi_backup/environ_before.txt",
+   "s": "环境变量由启动时决定，应用改不了；只能关模块后重启",
+   "v": "重扫，该项变正常",
+   "st": [
+    {
+     "k": "exec",
+     "x": "tr '\\0' '\\n' < /proc/self/environ | grep -iE 'magisk|ksu|zygisk|resetprop'"
+    },
+    {
+     "k": "note",
+     "x": "关闭对应模块后重启；或 KernelSU → 隐藏应用"
+    }
+   ]
+  },
+  {
+   "n": 21,
+   "t": "Binder / 系统服务审计",
+   "c": "hook",
+   "a": "隐藏/关闭 root 专属 Binder 服务",
+   "g": "service list 中 thanon/root 相关服务",
+   "b": "service list > /sdcard/tianshi_backup/services_before.txt 2>/dev/null",
+   "s": "不要直接 stop 系统服务；只处理明显 root 专属服务（thanon、LSPosed 等）",
+   "v": "重扫，该项变正常",
+   "st": [
+    {
+     "k": "exec",
+     "x": "service list | grep -iE 'thanon|thanox|lsposed|ksu|magisk'"
+    },
+    {
+     "k": "note",
+     "x": "关对应应用的模块/服务（如 Thanox 挂起的隐藏服务）或卸载该应用"
+    }
+   ]
+  },
+  {
+   "n": 22,
+   "t": "libc 入口内联 Hook (原生探针)",
+   "c": "hook",
+   "a": "修复 TEE 证明：换 keybox / 密钥模块并正确配置，改完重启复测",
+   "g": "libc 入口内联 Hook (原生探针)（KeyInfo / attestation / RootOfTrust / 证明基线 / 签发链）",
+   "b": "先备份 /data/adb/tricky_store（keybox.xml、target.txt、security_patch.txt）与现用密钥模块名；记录当前证书链根/安全级别",
+   "s": "TEE 证明类改动不可逆且可能影响银行/支付类应用；换 keybox 有风险，先备份；不同时叠加多个隐藏/密钥模块",
+   "v": "重扫，该项不再命中（或不再出现 KeyInfo/attestation 不一致、基线漂移警告）",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 确认当前密钥模块：/data/adb/tricky_store/keybox.xml（TrickyStore / TEESimulator-RS / OhMyKeymint）"
+    },
+    {
+     "k": "note",
+     "x": "② 换/更新 keybox：非 AOSP 测试根、未吊销（可用 keybox-tools 查吊销）；或 TS 插件 webUI 配置"
+    },
+    {
+     "k": "note",
+     "x": "③ target.txt 给本应用包名加 !（强制处理）；security_patch.txt 与系统补丁同步；boot hash 与真机一致"
+    },
+    {
+     "k": "note",
+     "x": "④ 重启手机后再复扫；若基线漂移来自系统/补丁升级可先忽略（仅 WARN）"
+    },
+    {
+     "k": "note",
+     "x": "⑤ 换一个模块测试：TrickyStore ↔ TEESimulator-RS ↔ OhMyKeymint；一次只改一个变量"
+    }
+   ]
+  },
+  {
+   "n": 23,
+   "t": "Xposed / LSPosed 痕迹",
+   "c": "hook",
+   "a": "关闭/卸载 Xposed 模块或对目标应用隐藏 LSPosed",
+   "g": "Xposed/LSPosed 类名、模块 meta-data",
+   "b": "pm list packages -3 > /sdcard/tianshi_backup/packages_before.txt",
+   "s": "关模块会失去对应功能；先记下模块列表，随时可开回",
+   "v": "重扫，该项变正常",
+   "st": [
+    {
+     "k": "exec",
+     "x": "pm list packages | grep -iE 'lsposed|edxposed|xposed'"
+    },
+    {
+     "k": "note",
+     "x": "LSPosed 管理器 → 模块 → 对本应用取消作用域（Scope）；不需要的模块 pm uninstall --user 0 <包名>"
+    },
+    {
+     "k": "note",
+     "x": "或者 LSPosed 设置 → 隐藏 → 勾选本应用"
+    }
+   ]
+  },
+  {
+   "n": 24,
+   "t": "ART 运行时特征",
+   "c": "hook",
+   "a": "按展开项的命中子项排查并消除异常环境",
+   "g": "ART 运行时特征",
+   "b": "先展开本项查看命中子项与检测依据；记录路径/包名/属性值",
+   "s": "只处理你确认的异常；不确定时不要直接删除系统文件（可能变砖/丢数据）",
+   "v": "重扫，「ART 运行时特征」不再命中即闭环",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 展开本项，读「命中」子项的具体依据"
+    },
+    {
+     "k": "note",
+     "x": "② 按依据在设置/应用/模块管理器中定位对应对象"
+    },
+    {
+     "k": "note",
+     "x": "③ 停用/卸载/恢复原厂后重启，回本应用复验"
+    }
+   ]
+  },
+  {
+   "n": 25,
+   "t": "ClassLoader 链审计",
+   "c": "hook",
+   "a": "按展开项的命中子项排查并消除异常环境",
+   "g": "ClassLoader 链审计",
+   "b": "先展开本项查看命中子项与检测依据；记录路径/包名/属性值",
+   "s": "只处理你确认的异常；不确定时不要直接删除系统文件（可能变砖/丢数据）",
+   "v": "重扫，「ClassLoader 链审计」不再命中即闭环",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 展开本项，读「命中」子项的具体依据"
+    },
+    {
+     "k": "note",
+     "x": "② 按依据在设置/应用/模块管理器中定位对应对象"
+    },
+    {
+     "k": "note",
+     "x": "③ 停用/卸载/恢复原厂后重启，回本应用复验"
+    }
+   ]
+  },
+  {
+   "n": 26,
+   "t": "Java 系统属性注入扫描",
+   "c": "hook",
+   "a": "按展开项的命中子项排查并消除异常环境",
+   "g": "Java 系统属性注入扫描",
+   "b": "先展开本项查看命中子项与检测依据；记录路径/包名/属性值",
+   "s": "只处理你确认的异常；不确定时不要直接删除系统文件（可能变砖/丢数据）",
+   "v": "重扫，「Java 系统属性注入扫描」不再命中即闭环",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 展开本项，读「命中」子项的具体依据"
+    },
+    {
+     "k": "note",
+     "x": "② 按依据在设置/应用/模块管理器中定位对应对象"
+    },
+    {
+     "k": "note",
+     "x": "③ 停用/卸载/恢复原厂后重启，回本应用复验"
+    }
+   ]
+  },
+  {
+   "n": 27,
+   "t": "so 加载顺序异常检测",
+   "c": "hook",
+   "a": "按展开项的命中子项排查并消除异常环境",
+   "g": "so 加载顺序异常检测",
+   "b": "先展开本项查看命中子项与检测依据；记录路径/包名/属性值",
+   "s": "只处理你确认的异常；不确定时不要直接删除系统文件（可能变砖/丢数据）",
+   "v": "重扫，「so 加载顺序异常检测」不再命中即闭环",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 展开本项，读「命中」子项的具体依据"
+    },
+    {
+     "k": "note",
+     "x": "② 按依据在设置/应用/模块管理器中定位对应对象"
+    },
+    {
+     "k": "note",
+     "x": "③ 停用/卸载/恢复原厂后重启，回本应用复验"
+    }
+   ]
+  },
+  {
+   "n": 28,
+   "t": "Xposed / LSPatch 模块包特征",
+   "c": "hook",
+   "a": "核对被 LSPatch / libxposed 注入的应用与模块；不需要的恢复官方原版或停用",
+   "g": "被 LSPatch 修补的应用（meta:lspatch / appComponentFactory=lspatch/lsposed）或带 META-INF/xposed/module.prop 的 libxposed 模块；Telegram（org.telegram.messenger.web）与六花（qianyu.agent）已按用户要求从本词条忽略",
+   "b": "先展开本项记录命中的包名、APK 路径与依据；需要保留聊天记录/模块配置的先自行备份",
+   "s": "本词条已忽略 org.telegram.messenger.web 与 qianyu.agent（对运行环境无影响，不再计入）；其它 LSPatch/npatch/jshook 改包或 libxposed 模块仍会命中；不要安装来源不明的改包",
+   "v": "重扫，「Xposed / LSPatch 模块包特征」不再命中",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 展开本项，查看其它被标记的应用/模块与依据（meta:lspatch / appComponentFactory / APK:META-INF/xposed/module.prop）"
+    },
+    {
+     "k": "note",
+     "x": "② 对 LSPatch 修补的 App：从官方渠道重装未修改的原版 APK（卸载旧包前先备份数据）"
+    },
+    {
+     "k": "note",
+     "x": "③ 对 libxposed/Xposed 模块：在 Root 管理器/LSPatch 管理器停用或卸载不需要的模块"
+    },
+    {
+     "k": "note",
+     "x": "④ 重启后重新打开本应用复扫（本应用不会自动重扫）"
+    }
+   ]
+  },
+  {
+   "n": 1,
+   "t": "系统属性风险项",
+   "c": "rom",
+   "a": "按展开项的命中子项排查并消除异常环境",
+   "g": "系统属性风险项",
+   "b": "先展开本项查看命中子项与检测依据；记录路径/包名/属性值",
+   "s": "只处理你确认的异常；不确定时不要直接删除系统文件（可能变砖/丢数据）",
+   "v": "重扫，「系统属性风险项」不再命中即闭环",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 展开本项，读「命中」子项的具体依据"
+    },
+    {
+     "k": "note",
+     "x": "② 按依据在设置/应用/模块管理器中定位对应对象"
+    },
+    {
+     "k": "note",
+     "x": "③ 停用/卸载/恢复原厂后重启，回本应用复验"
+    }
+   ]
+  },
+  {
+   "n": 2,
+   "t": "Native bridge / 虚拟架构",
+   "c": "rom",
+   "a": "按展开项的命中子项排查并消除异常环境",
+   "g": "Native bridge / 虚拟架构",
+   "b": "先展开本项查看命中子项与检测依据；记录路径/包名/属性值",
+   "s": "只处理你确认的异常；不确定时不要直接删除系统文件（可能变砖/丢数据）",
+   "v": "重扫，「Native bridge / 虚拟架构」不再命中即闭环",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 展开本项，读「命中」子项的具体依据"
+    },
+    {
+     "k": "note",
+     "x": "② 按依据在设置/应用/模块管理器中定位对应对象"
+    },
+    {
+     "k": "note",
+     "x": "③ 停用/卸载/恢复原厂后重启，回本应用复验"
+    }
+   ]
+  },
+  {
+   "n": 3,
+   "t": "cgroup 路径格式审计 (容器 / 多开)",
+   "c": "rom",
+   "a": "不要在容器/多开环境中运行检测器（撤掉应用双开/沙盒）",
+   "g": "/proc/self/cgroup 的 0:: 路径",
+   "b": "cat /proc/self/cgroup > /sdcard/tianshi_backup/cgroup_before.txt",
+   "s": "本应用不要被双开或装进沙盒/虚拟空间；双开数据先迁移再取消",
+   "v": "重扫，「cgroup 路径格式审计 (容器 / 多开)」变正常",
+   "st": [
+    {
+     "k": "exec",
+     "x": "cat /proc/self/cgroup"
+    },
+    {
+     "k": "note",
+     "x": "系统设置 → 应用双开/分身 里关闭本应用的双开，或从沙盒/虚拟空间卸载本应用"
+    },
+    {
+     "k": "manual",
+     "x": "[已跳过] 该命令会卸载本应用自身，脚本不执行：pm uninstall com.example.tianshi   # 然后只从正常安装渠道重装后复测"
+    }
+   ]
+  },
+  {
+   "n": 4,
+   "t": "模拟器 / 虚拟化环境",
+   "c": "rom",
+   "a": "换到真机环境（或关闭虚拟化/多开环境）",
+   "g": "模拟器 / 云手机 / 多开应用",
+   "b": "无需备份",
+   "s": "虚拟化本身不是 root，但会带来额外词条；确认后处理",
+   "v": "重扫，该项变正常",
+   "st": [
+    {
+     "k": "exec",
+     "x": "pm list packages | grep -iE 'vmos|virtual|parallel|duoyi|redfinger'"
+    },
+    {
+     "k": "manual",
+     "x": "[需填写对象] pm uninstall --user 0 <虚拟化应用包名>"
+    }
+   ]
+  },
+  {
+   "n": 5,
+   "t": "构建 / 指纹一致性",
+   "c": "rom",
+   "a": "核对 Build 常量与 getprop 实际属性；定位改机/PIF 类工具并还原官方值",
+   "g": "Build.ID / BOARD / MANUFACTURER 等与 ro.build.* / ro.product.* 不一致（运行时属性被改机工具/模块改写）",
+   "b": "getprop ro.build.id; getprop ro.build.fingerprint; getprop ro.product.board; getprop ro.product.manufacturer",
+   "s": "改机属性多是运行时伪装；不要随意删除系统分区文件；先确认是否装过搞机助手（com.byyoung.setting）或 PIF/Props 模块",
+   "v": "重扫，「构建 / 指纹一致性」变正常",
+   "st": [
+    {
+     "k": "exec",
+     "x": "getprop ro.build.id"
+    },
+    {
+     "k": "exec",
+     "x": "getprop ro.build.fingerprint"
+    },
+    {
+     "k": "exec",
+     "x": "getprop ro.product.board"
+    },
+    {
+     "k": "exec",
+     "x": "getprop ro.product.manufacturer"
+    },
+    {
+     "k": "exec",
+     "x": "getprop ro.product.brand"
+    },
+    {
+     "k": "exec",
+     "x": "getprop ro.product.device"
+    },
+    {
+     "k": "exec",
+     "x": "getprop ro.product.model"
+    },
+    {
+     "k": "note",
+     "x": "① 上面对比 设置 → 关于手机：不一致说明有改机工具（搞机助手 com.byyoung.setting 等）或 PIF/Props 模块在运行时改写属性"
+    },
+    {
+     "k": "note",
+     "x": "② 关闭改机工具/模块作用域，或在 root 脚本里卸载搞机助手（pm uninstall --user 0 com.byyoung.setting），重启后复测"
+    },
+    {
+     "k": "note",
+     "x": "③ 重启后运行时属性恢复官方值，Build 与 prop 一致"
+    }
+   ]
+  },
+  {
+   "n": 6,
+   "t": "调试开关 (调试设置 / 无线调试 / USB)",
+   "c": "rom",
+   "a": "关闭调试开关（无线调试 / USB 调试）",
+   "g": "无线调试、USB 配置",
+   "b": "settings list global > /sdcard/tianshi_backup/settings_before.txt 2>/dev/null",
+   "s": "关掉 USB 调试会断 adb，确认你还要用 adb",
+   "v": "重扫，该项变正常",
+   "st": [
+    {
+     "k": "exec",
+     "x": "settings get global adb_wifi_enabled; settings get global adb_enabled"
+    },
+    {
+     "k": "exec",
+     "x": "settings put global adb_wifi_enabled 0; settings put global adb_enabled 0"
+    }
+   ]
+  },
+  {
+   "n": 7,
+   "t": "GMS 屏蔽特征 / gmsc",
+   "c": "rom",
+   "a": "区分「国内 ROM 原生屏蔽 GMS」与「PIF/改机模块改写属性」",
+   "g": "gmsc / oplus_google_cn_gms_features.xml / persist.sys.pihooks.disable.gms 等",
+   "b": "记录命中的具体子项（是文件还是 persist 属性）与机型/ROM",
+   "s": "国行 OPPO/一加 ROM 原生带 oplus_google_cn_gms_features.xml 与 /system/bin/gmsc 属正常，不要删系统文件",
+   "v": "仅当 persist 属性命中时处理：停用 PIF/改机模块重启后重扫不再命中",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 展开本项看命中：若是 /my_product/... 或 /system/bin/gmsc 文件 → 国行 ROM 正常，忽略"
+    },
+    {
+     "k": "note",
+     "x": "② 若是 persist.sys.pihooks.disable.gms / pixelprops.gms / spoof.gms → Root 管理器停用 PlayIntegrityFix 相关模块"
+    },
+    {
+     "k": "note",
+     "x": "③ 重启后回本应用重扫"
+    }
+   ]
+  },
+  {
+   "n": 8,
+   "t": "Thanox 虚拟框架痕迹",
+   "c": "rom",
+   "a": "卸载 Thanox 虚拟框架 / 停用其服务",
+   "g": "Thanox 包名 / thanox 服务 / thanox 进程",
+   "b": "先截图确认；备份 Thanox 配置（如导出）",
+   "s": "Thanox 是虚拟框架/容器类工具；卸载会影响其配置的拦截规则",
+   "v": "重扫，无 Thanox 应用/服务/进程",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 设置 → 应用 → 卸载 Thanox（com.crazynapalm.thanox / me.thanox.thanox 等）"
+    },
+    {
+     "k": "note",
+     "x": "② Root 管理器里停用相关模块；重启手机"
+    },
+    {
+     "k": "note",
+     "x": "③ 回本应用重扫"
+    }
+   ]
+  },
+  {
+   "n": 9,
+   "t": "GMS / Play服务阻断检测",
+   "c": "rom",
+   "a": "按展开项的命中子项排查并消除异常环境",
+   "g": "GMS / Play服务阻断检测",
+   "b": "先展开本项查看命中子项与检测依据；记录路径/包名/属性值",
+   "s": "只处理你确认的异常；不确定时不要直接删除系统文件（可能变砖/丢数据）",
+   "v": "重扫，「GMS / Play服务阻断检测」不再命中即闭环",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 展开本项，读「命中」子项的具体依据"
+    },
+    {
+     "k": "note",
+     "x": "② 按依据在设置/应用/模块管理器中定位对应对象"
+    },
+    {
+     "k": "note",
+     "x": "③ 停用/卸载/恢复原厂后重启，回本应用复验"
+    }
+   ]
+  },
+  {
+   "n": 10,
+   "t": "GMS 屏蔽特征 (ROM 文件 / PIF 属性)",
+   "c": "rom",
+   "a": "恢复被屏蔽的 GMS 特征文件 / 关闭 PIF GMS 属性",
+   "g": "/my_product/etc/permissions/oplus_google_cn_gms_features.xml、/system/bin/gmsc、persist.sys.*.gms",
+   "b": "ls -la /my_product/etc/permissions/ /system/bin/gmsc > /sdcard/tianshi_backup/gms_before.txt 2>/dev/null",
+   "s": "先确认屏蔽是 ROM 原生还是模块/隐藏应用所为；卸载系统组件前确认日常业务不受影响",
+   "v": "重扫，「GMS 屏蔽特征 (ROM 文件 / PIF 属性)」变正常",
+   "st": [
+    {
+     "k": "exec",
+     "x": "ls -la /my_product/etc/permissions/oplus_google_cn_gms_features.xml /system/bin/gmsc 2>/dev/null"
+    },
+    {
+     "k": "exec",
+     "x": "getprop | grep -iE 'pihooks.*gms|pixelprops.*gms|spoof.*gms'"
+    },
+    {
+     "k": "exec",
+     "x": "su -c resetprop -p --delete persist.sys.pihooks.disable.gms  # 其余 gms 属性同法删除"
+    },
+    {
+     "k": "note",
+     "x": "若是应用隐藏模块隐藏了 GMS 组件 → 在隐藏配置里撤销；若是官改包屏蔽 → 刷回官方固件"
+    }
+   ]
+  },
+  {
+   "n": 11,
+   "t": "persist 属性词条扫描",
+   "c": "rom",
+   "a": "按展开项的命中子项排查并消除异常环境",
+   "g": "persist 属性词条扫描",
+   "b": "先展开本项查看命中子项与检测依据；记录路径/包名/属性值",
+   "s": "只处理你确认的异常；不确定时不要直接删除系统文件（可能变砖/丢数据）",
+   "v": "重扫，「persist 属性词条扫描」不再命中即闭环",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 展开本项，读「命中」子项的具体依据"
+    },
+    {
+     "k": "note",
+     "x": "② 按依据在设置/应用/模块管理器中定位对应对象"
+    },
+    {
+     "k": "note",
+     "x": "③ 停用/卸载/恢复原厂后重启，回本应用复验"
+    }
+   ]
+  },
+  {
+   "n": 12,
+   "t": "三方 ROM / LineageOS 特征",
+   "c": "rom",
+   "a": "按展开项的命中子项排查并消除异常环境",
+   "g": "三方 ROM / LineageOS 特征",
+   "b": "先展开本项查看命中子项与检测依据；记录路径/包名/属性值",
+   "s": "只处理你确认的异常；不确定时不要直接删除系统文件（可能变砖/丢数据）",
+   "v": "重扫，「三方 ROM / LineageOS 特征」不再命中即闭环",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 展开本项，读「命中」子项的具体依据"
+    },
+    {
+     "k": "note",
+     "x": "② 按依据在设置/应用/模块管理器中定位对应对象"
+    },
+    {
+     "k": "note",
+     "x": "③ 停用/卸载/恢复原厂后重启，回本应用复验"
+    }
+   ]
+  },
+  {
+   "n": 13,
+   "t": "内核版本三路一致性 (uname / proc/version)",
+   "c": "rom",
+   "a": "解除 SUSFS 等内核版本伪装，恢复三路同源",
+   "g": "uname(2) / uname -r / /proc/version",
+   "b": "uname -a > /sdcard/tianshi_backup/uname_before.txt; cat /proc/version >> /sdcard/tianshi_backup/uname_before.txt",
+   "s": "内核版本被伪装多因 SUSFS；关掉伪装前确认没有依赖它的隐藏规则",
+   "v": "重扫，「内核版本三路一致性 (uname / proc/version)」变正常",
+   "st": [
+    {
+     "k": "exec",
+     "x": "cat /proc/version; uname -r; uname -a"
+    },
+    {
+     "k": "note",
+     "x": "在 SUSFS / 内核伪装模块里关闭内核版本伪装（把启动阶段改为 post-fs-data 之前还原原值）"
+    },
+    {
+     "k": "note",
+     "x": "或刷回未修改的原厂 boot.img 后重启复测"
+    }
+   ]
+  },
+  {
+   "n": 14,
+   "t": "内核版本特征",
+   "c": "rom",
+   "a": "按展开项的命中子项排查并消除异常环境",
+   "g": "内核版本特征",
+   "b": "先展开本项查看命中子项与检测依据；记录路径/包名/属性值",
+   "s": "只处理你确认的异常；不确定时不要直接删除系统文件（可能变砖/丢数据）",
+   "v": "重扫，「内核版本特征」不再命中即闭环",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 展开本项，读「命中」子项的具体依据"
+    },
+    {
+     "k": "note",
+     "x": "② 按依据在设置/应用/模块管理器中定位对应对象"
+    },
+    {
+     "k": "note",
+     "x": "③ 停用/卸载/恢复原厂后重启，回本应用复验"
+    }
+   ]
+  },
+  {
+   "n": 15,
+   "t": "属性布局异常计数",
+   "c": "rom",
+   "a": "按展开项的命中子项排查并消除异常环境",
+   "g": "属性布局异常计数",
+   "b": "先展开本项查看命中子项与检测依据；记录路径/包名/属性值",
+   "s": "只处理你确认的异常；不确定时不要直接删除系统文件（可能变砖/丢数据）",
+   "v": "重扫，「属性布局异常计数」不再命中即闭环",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 展开本项，读「命中」子项的具体依据"
+    },
+    {
+     "k": "note",
+     "x": "② 按依据在设置/应用/模块管理器中定位对应对象"
+    },
+    {
+     "k": "note",
+     "x": "③ 停用/卸载/恢复原厂后重启，回本应用复验"
+    }
+   ]
+  },
+  {
+   "n": 16,
+   "t": "属性清单与 pihooks 伪装面",
+   "c": "rom",
+   "a": "清除 PIF / pihooks 属性残留与 logd 缓冲属性写入",
+   "g": "persist.sys.pihooks*、persist.sys.pixelprops*、persist.logd.size* 等",
+   "b": "getprop > /sdcard/tianshi_backup/props_before.txt",
+   "s": "resetprop 改的是内存属性、重启即失效；持久化要改对应模块的 system.prop / post-fs-data.sh，先确认不是系统原生值",
+   "v": "重扫，「属性清单与 pihooks 伪装面」变正常",
+   "st": [
+    {
+     "k": "exec",
+     "x": "getprop | grep -iE 'pihooks|pixelprops|spoof|logd.size'"
+    },
+    {
+     "k": "exec",
+     "x": "grep -rlE 'pihooks|pixelprops|logd\\.size' /data/adb/modules /data/adb/service.d 2>/dev/null"
+    },
+    {
+     "k": "exec",
+     "x": "su -c resetprop -p --delete persist.sys.pihooks_BRAND   # 同法删除其余 pihooks_*/pixelprops.*/spoof.*"
+    },
+    {
+     "k": "exec",
+     "x": "su -c resetprop -p --delete persist.logd.size   # 其余 persist.logd.size.* 一并删除后重启"
+    },
+    {
+     "k": "note",
+     "x": "找到写入这些属性的模块（上一条 grep 结果）→ 卸载，或注释其 system.prop/post-fs-data.sh 里的对应行"
+    }
+   ]
+  },
+  {
+   "n": 17,
+   "t": "指纹伪装检测 (PIF/identity)",
+   "c": "rom",
+   "a": "按展开项的命中子项排查并消除异常环境",
+   "g": "指纹伪装检测 (PIF/identity)",
+   "b": "先展开本项查看命中子项与检测依据；记录路径/包名/属性值",
+   "s": "只处理你确认的异常；不确定时不要直接删除系统文件（可能变砖/丢数据）",
+   "v": "重扫，「指纹伪装检测 (PIF/identity)」不再命中即闭环",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 展开本项，读「命中」子项的具体依据"
+    },
+    {
+     "k": "note",
+     "x": "② 按依据在设置/应用/模块管理器中定位对应对象"
+    },
+    {
+     "k": "note",
+     "x": "③ 停用/卸载/恢复原厂后重启，回本应用复验"
+    }
+   ]
+  },
+  {
+   "n": 18,
+   "t": "设备篡改 /标识一致性",
+   "c": "rom",
+   "a": "按展开项的命中子项排查并消除异常环境",
+   "g": "设备篡改 /标识一致性",
+   "b": "先展开本项查看命中子项与检测依据；记录路径/包名/属性值",
+   "s": "只处理你确认的异常；不确定时不要直接删除系统文件（可能变砖/丢数据）",
+   "v": "重扫，「设备篡改 /标识一致性」不再命中即闭环",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 展开本项，读「命中」子项的具体依据"
+    },
+    {
+     "k": "note",
+     "x": "② 按依据在设置/应用/模块管理器中定位对应对象"
+    },
+    {
+     "k": "note",
+     "x": "③ 停用/卸载/恢复原厂后重启，回本应用复验"
+    }
+   ]
+  },
+  {
+   "n": 19,
+   "t": "设备设置面 / 风险项",
+   "c": "rom",
+   "a": "按需关闭设备设置面风险项",
+   "g": "无障碍、设备管理器、未知来源、代理等",
+   "b": "settings list global > /sdcard/tianshi_backup/settings_before.txt 2>/dev/null",
+   "s": "关掉前确认该设置确实不需要（如无障碍服务/设备管理器）",
+   "v": "重扫，该项变正常",
+   "st": [
+    {
+     "k": "exec",
+     "x": "settings list secure | grep -iE 'enabled_accessibility|adb_enabled'"
+    },
+    {
+     "k": "note",
+     "x": "设置 → 无障碍/设备管理器/未知来源 里逐一关闭；或 pm disable-user 对应服务"
+    }
+   ]
+  },
+  {
+   "n": 20,
+   "t": "应用数据目录 / 多开环境",
+   "c": "rom",
+   "a": "核对是否在非主用户 / 工作资料 / 多开容器中运行本应用",
+   "g": "filesDir=/data/user/<非0>/... 或 uid 属于多开/工作资料用户",
+   "b": "记录当前用户/工作资料/多开应用；确认是否为本人有意使用",
+   "s": "删除工作资料或多开容器会清除其中应用数据；先备份；仅主用户下运行可避免该项命中",
+   "v": "重扫，「应用数据目录 / 多开环境」不再命中",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 展开本项看 filesDir 与 userId（主用户应为 /data/user/0、userId=0）"
+    },
+    {
+     "k": "note",
+     "x": "② 若处于工作资料/多开容器：设置 → 账号/用户 或对应多开 App 中移除该容器，或把本应用装到主用户"
+    },
+    {
+     "k": "note",
+     "x": "③ 不需要多开时不安装多开/Magisk 类虚拟化容器"
+    },
+    {
+     "k": "note",
+     "x": "④ 回主用户重新打开本应用复扫"
+    }
+   ]
+  },
+  {
+   "n": 21,
+   "t": "内核构建与 dirty 标记",
+   "c": "rom",
+   "a": "内核被改过（dirty）—— 刷回原厂内核",
+   "g": "/proc/version 含 dirty 或 root 框架名",
+   "b": "cat /proc/version > /sdcard/tianshi_backup/version_before.txt",
+   "s": "先确认机型与内核版本号，再用对应的原厂 boot.img；刷错内核无法开机",
+   "v": "重扫，「内核构建与 dirty 标记」变正常",
+   "st": [
+    {
+     "k": "exec",
+     "x": "cat /proc/version"
+    },
+    {
+     "k": "note",
+     "x": "刷回原厂内核：fastboot flash boot boot.img（或 dd if=boot.img of=/dev/block/by-name/boot）"
+    }
+   ]
+  },
+  {
+   "n": 1,
+   "t": "硬件密钥证明 (KeyAttestation)",
+   "c": "key",
+   "a": "按展开项的命中子项排查并消除异常环境",
+   "g": "硬件密钥证明 (KeyAttestation)",
+   "b": "先展开本项查看命中子项与检测依据；记录路径/包名/属性值",
+   "s": "只处理你确认的异常；不确定时不要直接删除系统文件（可能变砖/丢数据）",
+   "v": "重扫，「硬件密钥证明 (KeyAttestation)」不再命中即闭环",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 展开本项，读「命中」子项的具体依据"
+    },
+    {
+     "k": "note",
+     "x": "② 按依据在设置/应用/模块管理器中定位对应对象"
+    },
+    {
+     "k": "note",
+     "x": "③ 停用/卸载/恢复原厂后重启，回本应用复验"
+    }
+   ]
+  },
+  {
+   "n": 2,
+   "t": "用户 CA 证书",
+   "c": "key",
+   "a": "按展开项的命中子项排查并消除异常环境",
+   "g": "用户 CA 证书",
+   "b": "先展开本项查看命中子项与检测依据；记录路径/包名/属性值",
+   "s": "只处理你确认的异常；不确定时不要直接删除系统文件（可能变砖/丢数据）",
+   "v": "重扫，「用户 CA 证书」不再命中即闭环",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 展开本项，读「命中」子项的具体依据"
+    },
+    {
+     "k": "note",
+     "x": "② 按依据在设置/应用/模块管理器中定位对应对象"
+    },
+    {
+     "k": "note",
+     "x": "③ 停用/卸载/恢复原厂后重启，回本应用复验"
+    }
+   ]
+  },
+  {
+   "n": 3,
+   "t": "Attestation 证书标签一致性 (Tampered Attestation Key)",
+   "c": "key",
+   "a": "按「模块正确配置」修证书标签一致性（换/更新密钥模块）",
+   "g": "attestationChallenge / USER_ID / APPLICATION_ID / OS_PATCH_LEVEL 标签",
+   "b": "ls -l /data/adb/tricky_store > /sdcard/tianshi_backup/keybox_before.txt 2>/dev/null; getprop ro.boot.vbmeta.digest >> /sdcard/tianshi_backup/keybox_before.txt",
+   "s": "密钥模块改动后需重启；先备份 keybox.xml 与 target.txt，防止改坏后指纹支付/TEE 应用异常",
+   "v": "重扫，「Attestation 证书标签一致性 (Tampered Attestation Key)」变正常",
+   "st": [
+    {
+     "k": "exec",
+     "x": "ls -l /data/adb/tricky_store; cat /data/adb/tricky_store/target.txt 2>/dev/null"
+    },
+    {
+     "k": "note",
+     "x": "1) 把本应用加入 target.txt（如 /data/adb/tricky_store/target.txt 加一行 com.example.tianshi）"
+    },
+    {
+     "k": "note",
+     "x": "2) 删除 security_patch.txt 让模块自动同步系统补丁月份（或写入正确安全补丁）"
+    },
+    {
+     "k": "note",
+     "x": "3) 换/更新密钥模块：TEESimulator-RS / OhMyKeymint（比原版 TrickyStore 新）"
+    },
+    {
+     "k": "note",
+     "x": "4) 重启后复测；OS_PATCH_LEVEL 不一致多为厂商原生差异（小米/红米等）可忽略"
+    }
+   ]
+  },
+  {
+   "n": 4,
+   "t": "TEE 环境不可信 (Soter 四象限)",
+   "c": "key",
+   "a": "恢复 Soter 服务点属性态或隐藏 SoterService（二选一，文档给的是隐藏方向）",
+   "g": "ro.tencent.soter.support / init.svc.vendor.soter / com.tencent.soter.soterserver",
+   "b": "getprop | grep -i soter > /sdcard/tianshi_backup/soter_props_before.txt; pm list packages | grep soter >> /sdcard/tianshi_backup/soter_props_before.txt",
+   "s": "禁止直接删 SoterService/属性（会影响微信指纹支付等）；先确认是模块隐藏还是设备原生；隐藏比删除可逆",
+   "v": "重扫，「TEE 环境不可信 (Soter 四象限)」变正常",
+   "st": [
+    {
+     "k": "exec",
+     "x": "getprop | grep -i soter; pm list packages | grep -i soter"
+    },
+    {
+     "k": "exec",
+     "x": "resetprop ro.tencent.soter.support true"
+    },
+    {
+     "k": "note",
+     "x": "上面这条已在 OPD2404 实测：设置后重扫 Soter 项变正常；resetprop 为运行时属性，重启后失效，开机后需重新执行"
+    },
+    {
+     "k": "note",
+     "x": "方向A（文档原解法）：SusFS/PathMask 隐藏 soter 文件 + HMA-OSS 隐藏包 com.tencent.soter.soterserver → 变成「属性异常+服务不存在」第2种"
+    },
+    {
+     "k": "note",
+     "x": "/system_ext/app/SoterService、/vendor/bin/hw/vendor.qti.hardware.soter-service 等按清单隐藏"
+    },
+    {
+     "k": "note",
+     "x": "方向B：还原被隐藏的 soter 属性（ro.tencent.soter.support / ro.tencent.soter.version / init.svc.vendor.soter / ro.boottime.vendor.soter 等）→ 组合③正常"
+    },
+    {
+     "k": "manual",
+     "x": "[仅说明] 重启后复测（停 vendor.soter 需等开机 15s 后再测）"
+    }
+   ]
+  },
+  {
+   "n": 5,
+   "t": "TrustedCertificateEntry 读回一致性",
+   "c": "key",
+   "a": "排查篡改 KeyStore 证书读回的 Xposed/LSPosed 模块",
+   "g": "TrustedCertificateEntry 读回字节≠原始字节",
+   "b": "无需备份（本项只读探测，不改证书）",
+   "s": "先把本应用移出 Xposed/LSPosed 模块作用域再复测；不要卸载系统证书",
+   "v": "重扫，「TrustedCertificateEntry 读回一致性」变正常",
+   "st": [
+    {
+     "k": "note",
+     "x": "LSPosed → 作用域里取消本应用，或禁用 hook java.security.KeyStore 的模块"
+    },
+    {
+     "k": "note",
+     "x": "检查已安装的 Xposed 模块与安全类 hook；更新到官方版并重启后复测"
+    }
+   ]
+  },
+  {
+   "n": 6,
+   "t": "Widevine L1 伪造信息 (无效的伪造信息)",
+   "c": "key",
+   "a": "先判是否误报：L1 能正常解 1080p 即大概率误报；否则排查伪装 L1 的模块",
+   "g": "Widevine securityLevel=L1 与 openSession/provision 矛盾",
+   "b": "getprop | grep -iE 'widevine|drm' > /sdcard/tianshi_backup/drm_before.txt 2>/dev/null",
+   "s": "假回锁/免解/无 root 设备也可能概率命中；先按文档第一步实播 L1 内容确认，再动密钥模块",
+   "v": "重扫，「Widevine L1 伪造信息 (无效的伪造信息)」变正常",
+   "st": [
+    {
+     "k": "note",
+     "x": "DRM Info 看 securityLevel；能播 Netflix/Disney+ HD 1080p+ → 误报，忽略"
+    },
+    {
+     "k": "note",
+     "x": "否则逐项关闭密钥模块 target/keybox/安全补丁同步，以及 PIF/属性伪装模块 → 重启复测"
+    },
+    {
+     "k": "note",
+     "x": "最后才考虑 RKP（会改变设备密钥供应状态，谨慎可撤销性）"
+    }
+   ]
+  },
+  {
+   "n": 7,
+   "t": "TEE 伪造(2) 混合用途密钥 (SIGN + ATTEST_KEY)",
+   "c": "key",
+   "a": "更换/更新密钥模块，恢复 Keystore 对混合用途密钥的正常拒绝",
+   "g": "Keystore 混合用途 SIGN + ATTEST_KEY 密钥",
+   "b": "ls -l /data/adb/tricky_store > /sdcard/tianshi_backup/keybox_before.txt 2>/dev/null",
+   "s": "更换密钥模块前备份 keybox.xml / target.txt；操作会影响微信指纹支付等 TEE 业务",
+   "v": "重扫，「TEE 伪造(2) 混合用途密钥 (SIGN + ATTEST_KEY)」变正常",
+   "st": [
+    {
+     "k": "exec",
+     "x": "ls -l /data/adb/tricky_store; getprop ro.boot.vbmeta.digest"
+    },
+    {
+     "k": "note",
+     "x": "换/更新密钥模块：TEESimulator-RS / OhMyKeymint（推荐）"
+    },
+    {
+     "k": "note",
+     "x": "删除 /data/adb/tricky_store/security_patch.txt 后重启复测；必要时回退到原版模块"
+    }
+   ]
+  },
+  {
+   "n": 8,
+   "t": "TEE 密钥 · KeyAttestation 可用性",
+   "c": "key",
+   "a": "处理 TEE/KeyAttestation 异常（keybox / TEE 模块 / 补丁级别）",
+   "g": "TEE 密钥 · KeyAttestation 可用性（KeyAttestation 字段 / TEE 服务 / 属性 / 补丁 / keybox 文件）",
+   "b": "先备份现有 keybox 与模块配置；记录系统安全补丁日期",
+   "s": "keybox / TEE 改动可能不可逆；优先停用 TEE 模拟模块（TrickyStore / OhMyKeymint / TEESimulator）后重启复测",
+   "v": "重扫，「TEE 密钥 · KeyAttestation 可用性」不再命中，KeyAttestation 恢复真机结果",
+   "st": [
+    {
+     "k": "note",
+     "x": "① Root 管理器 → 模块，停用 TrickyStore / OhMyKeymint / TEESimulator 等 TEE 相关模块"
+    },
+    {
+     "k": "note",
+     "x": "② 删除 /data/adb/tricky_store/keybox.xml 或恢复原厂 keybox；重启"
+    },
+    {
+     "k": "note",
+     "x": "③ 检查 ro.vendor.build.security_patch 与系统补丁是否一致；不一致则刷回官方 vendor"
+    },
+    {
+     "k": "note",
+     "x": "④ 回本应用 → 检测页复验"
+    }
+   ]
+  },
+  {
+   "n": 9,
+   "t": "TEE 密钥 · 安全级别",
+   "c": "key",
+   "a": "处理 TEE/KeyAttestation 异常（keybox / TEE 模块 / 补丁级别）",
+   "g": "TEE 密钥 · 安全级别（KeyAttestation 字段 / TEE 服务 / 属性 / 补丁 / keybox 文件）",
+   "b": "先备份现有 keybox 与模块配置；记录系统安全补丁日期",
+   "s": "keybox / TEE 改动可能不可逆；优先停用 TEE 模拟模块（TrickyStore / OhMyKeymint / TEESimulator）后重启复测",
+   "v": "重扫，「TEE 密钥 · 安全级别」不再命中，KeyAttestation 恢复真机结果",
+   "st": [
+    {
+     "k": "note",
+     "x": "① Root 管理器 → 模块，停用 TrickyStore / OhMyKeymint / TEESimulator 等 TEE 相关模块"
+    },
+    {
+     "k": "note",
+     "x": "② 删除 /data/adb/tricky_store/keybox.xml 或恢复原厂 keybox；重启"
+    },
+    {
+     "k": "note",
+     "x": "③ 检查 ro.vendor.build.security_patch 与系统补丁是否一致；不一致则刷回官方 vendor"
+    },
+    {
+     "k": "note",
+     "x": "④ 回本应用 → 检测页复验"
+    }
+   ]
+  },
+  {
+   "n": 10,
+   "t": "TEE 密钥 · Keymaster 安全级别",
+   "c": "key",
+   "a": "处理 TEE/KeyAttestation 异常（keybox / TEE 模块 / 补丁级别）",
+   "g": "TEE 密钥 · Keymaster 安全级别（KeyAttestation 字段 / TEE 服务 / 属性 / 补丁 / keybox 文件）",
+   "b": "先备份现有 keybox 与模块配置；记录系统安全补丁日期",
+   "s": "keybox / TEE 改动可能不可逆；优先停用 TEE 模拟模块（TrickyStore / OhMyKeymint / TEESimulator）后重启复测",
+   "v": "重扫，「TEE 密钥 · Keymaster 安全级别」不再命中，KeyAttestation 恢复真机结果",
+   "st": [
+    {
+     "k": "note",
+     "x": "① Root 管理器 → 模块，停用 TrickyStore / OhMyKeymint / TEESimulator 等 TEE 相关模块"
+    },
+    {
+     "k": "note",
+     "x": "② 删除 /data/adb/tricky_store/keybox.xml 或恢复原厂 keybox；重启"
+    },
+    {
+     "k": "note",
+     "x": "③ 检查 ro.vendor.build.security_patch 与系统补丁是否一致；不一致则刷回官方 vendor"
+    },
+    {
+     "k": "note",
+     "x": "④ 回本应用 → 检测页复验"
+    }
+   ]
+  },
+  {
+   "n": 11,
+   "t": "TEE 密钥 · Attestation 版本",
+   "c": "key",
+   "a": "处理 TEE/KeyAttestation 异常（keybox / TEE 模块 / 补丁级别）",
+   "g": "TEE 密钥 · Attestation 版本（KeyAttestation 字段 / TEE 服务 / 属性 / 补丁 / keybox 文件）",
+   "b": "先备份现有 keybox 与模块配置；记录系统安全补丁日期",
+   "s": "keybox / TEE 改动可能不可逆；优先停用 TEE 模拟模块（TrickyStore / OhMyKeymint / TEESimulator）后重启复测",
+   "v": "重扫，「TEE 密钥 · Attestation 版本」不再命中，KeyAttestation 恢复真机结果",
+   "st": [
+    {
+     "k": "note",
+     "x": "① Root 管理器 → 模块，停用 TrickyStore / OhMyKeymint / TEESimulator 等 TEE 相关模块"
+    },
+    {
+     "k": "note",
+     "x": "② 删除 /data/adb/tricky_store/keybox.xml 或恢复原厂 keybox；重启"
+    },
+    {
+     "k": "note",
+     "x": "③ 检查 ro.vendor.build.security_patch 与系统补丁是否一致；不一致则刷回官方 vendor"
+    },
+    {
+     "k": "note",
+     "x": "④ 回本应用 → 检测页复验"
+    }
+   ]
+  },
+  {
+   "n": 12,
+   "t": "TEE 密钥 · RootOfTrust verifiedBoot",
+   "c": "key",
+   "a": "处理 TEE/KeyAttestation 异常（keybox / TEE 模块 / 补丁级别）",
+   "g": "TEE 密钥 · RootOfTrust verifiedBoot（KeyAttestation 字段 / TEE 服务 / 属性 / 补丁 / keybox 文件）",
+   "b": "先备份现有 keybox 与模块配置；记录系统安全补丁日期",
+   "s": "keybox / TEE 改动可能不可逆；优先停用 TEE 模拟模块（TrickyStore / OhMyKeymint / TEESimulator）后重启复测",
+   "v": "重扫，「TEE 密钥 · RootOfTrust verifiedBoot」不再命中，KeyAttestation 恢复真机结果",
+   "st": [
+    {
+     "k": "note",
+     "x": "① Root 管理器 → 模块，停用 TrickyStore / OhMyKeymint / TEESimulator 等 TEE 相关模块"
+    },
+    {
+     "k": "note",
+     "x": "② 删除 /data/adb/tricky_store/keybox.xml 或恢复原厂 keybox；重启"
+    },
+    {
+     "k": "note",
+     "x": "③ 检查 ro.vendor.build.security_patch 与系统补丁是否一致；不一致则刷回官方 vendor"
+    },
+    {
+     "k": "note",
+     "x": "④ 回本应用 → 检测页复验"
+    }
+   ]
+  },
+  {
+   "n": 13,
+   "t": "TEE 密钥 · RootOfTrust deviceLocked",
+   "c": "key",
+   "a": "处理 TEE/KeyAttestation 异常（keybox / TEE 模块 / 补丁级别）",
+   "g": "TEE 密钥 · RootOfTrust deviceLocked（KeyAttestation 字段 / TEE 服务 / 属性 / 补丁 / keybox 文件）",
+   "b": "先备份现有 keybox 与模块配置；记录系统安全补丁日期",
+   "s": "keybox / TEE 改动可能不可逆；优先停用 TEE 模拟模块（TrickyStore / OhMyKeymint / TEESimulator）后重启复测",
+   "v": "重扫，「TEE 密钥 · RootOfTrust deviceLocked」不再命中，KeyAttestation 恢复真机结果",
+   "st": [
+    {
+     "k": "note",
+     "x": "① Root 管理器 → 模块，停用 TrickyStore / OhMyKeymint / TEESimulator 等 TEE 相关模块"
+    },
+    {
+     "k": "note",
+     "x": "② 删除 /data/adb/tricky_store/keybox.xml 或恢复原厂 keybox；重启"
+    },
+    {
+     "k": "note",
+     "x": "③ 检查 ro.vendor.build.security_patch 与系统补丁是否一致；不一致则刷回官方 vendor"
+    },
+    {
+     "k": "note",
+     "x": "④ 回本应用 → 检测页复验"
+    }
+   ]
+  },
+  {
+   "n": 14,
+   "t": "TEE 密钥 · Challenge 回显",
+   "c": "key",
+   "a": "处理 TEE/KeyAttestation 异常（keybox / TEE 模块 / 补丁级别）",
+   "g": "TEE 密钥 · Challenge 回显（KeyAttestation 字段 / TEE 服务 / 属性 / 补丁 / keybox 文件）",
+   "b": "先备份现有 keybox 与模块配置；记录系统安全补丁日期",
+   "s": "keybox / TEE 改动可能不可逆；优先停用 TEE 模拟模块（TrickyStore / OhMyKeymint / TEESimulator）后重启复测",
+   "v": "重扫，「TEE 密钥 · Challenge 回显」不再命中，KeyAttestation 恢复真机结果",
+   "st": [
+    {
+     "k": "note",
+     "x": "① Root 管理器 → 模块，停用 TrickyStore / OhMyKeymint / TEESimulator 等 TEE 相关模块"
+    },
+    {
+     "k": "note",
+     "x": "② 删除 /data/adb/tricky_store/keybox.xml 或恢复原厂 keybox；重启"
+    },
+    {
+     "k": "note",
+     "x": "③ 检查 ro.vendor.build.security_patch 与系统补丁是否一致；不一致则刷回官方 vendor"
+    },
+    {
+     "k": "note",
+     "x": "④ 回本应用 → 检测页复验"
+    }
+   ]
+  },
+  {
+   "n": 15,
+   "t": "TEE 密钥 · Challenge 非空",
+   "c": "key",
+   "a": "处理 TEE/KeyAttestation 异常（keybox / TEE 模块 / 补丁级别）",
+   "g": "TEE 密钥 · Challenge 非空（KeyAttestation 字段 / TEE 服务 / 属性 / 补丁 / keybox 文件）",
+   "b": "先备份现有 keybox 与模块配置；记录系统安全补丁日期",
+   "s": "keybox / TEE 改动可能不可逆；优先停用 TEE 模拟模块（TrickyStore / OhMyKeymint / TEESimulator）后重启复测",
+   "v": "重扫，「TEE 密钥 · Challenge 非空」不再命中，KeyAttestation 恢复真机结果",
+   "st": [
+    {
+     "k": "note",
+     "x": "① Root 管理器 → 模块，停用 TrickyStore / OhMyKeymint / TEESimulator 等 TEE 相关模块"
+    },
+    {
+     "k": "note",
+     "x": "② 删除 /data/adb/tricky_store/keybox.xml 或恢复原厂 keybox；重启"
+    },
+    {
+     "k": "note",
+     "x": "③ 检查 ro.vendor.build.security_patch 与系统补丁是否一致；不一致则刷回官方 vendor"
+    },
+    {
+     "k": "note",
+     "x": "④ 回本应用 → 检测页复验"
+    }
+   ]
+  },
+  {
+   "n": 16,
+   "t": "TEE 密钥 · APPLICATION_ID 组合",
+   "c": "key",
+   "a": "处理 TEE/KeyAttestation 异常（keybox / TEE 模块 / 补丁级别）",
+   "g": "TEE 密钥 · APPLICATION_ID 组合（KeyAttestation 字段 / TEE 服务 / 属性 / 补丁 / keybox 文件）",
+   "b": "先备份现有 keybox 与模块配置；记录系统安全补丁日期",
+   "s": "keybox / TEE 改动可能不可逆；优先停用 TEE 模拟模块（TrickyStore / OhMyKeymint / TEESimulator）后重启复测",
+   "v": "重扫，「TEE 密钥 · APPLICATION_ID 组合」不再命中，KeyAttestation 恢复真机结果",
+   "st": [
+    {
+     "k": "note",
+     "x": "① Root 管理器 → 模块，停用 TrickyStore / OhMyKeymint / TEESimulator 等 TEE 相关模块"
+    },
+    {
+     "k": "note",
+     "x": "② 删除 /data/adb/tricky_store/keybox.xml 或恢复原厂 keybox；重启"
+    },
+    {
+     "k": "note",
+     "x": "③ 检查 ro.vendor.build.security_patch 与系统补丁是否一致；不一致则刷回官方 vendor"
+    },
+    {
+     "k": "note",
+     "x": "④ 回本应用 → 检测页复验"
+    }
+   ]
+  },
+  {
+   "n": 17,
+   "t": "TEE 密钥 · USER_ID teeEnforced",
+   "c": "key",
+   "a": "处理 TEE/KeyAttestation 异常（keybox / TEE 模块 / 补丁级别）",
+   "g": "TEE 密钥 · USER_ID teeEnforced（KeyAttestation 字段 / TEE 服务 / 属性 / 补丁 / keybox 文件）",
+   "b": "先备份现有 keybox 与模块配置；记录系统安全补丁日期",
+   "s": "keybox / TEE 改动可能不可逆；优先停用 TEE 模拟模块（TrickyStore / OhMyKeymint / TEESimulator）后重启复测",
+   "v": "重扫，「TEE 密钥 · USER_ID teeEnforced」不再命中，KeyAttestation 恢复真机结果",
+   "st": [
+    {
+     "k": "note",
+     "x": "① Root 管理器 → 模块，停用 TrickyStore / OhMyKeymint / TEESimulator 等 TEE 相关模块"
+    },
+    {
+     "k": "note",
+     "x": "② 删除 /data/adb/tricky_store/keybox.xml 或恢复原厂 keybox；重启"
+    },
+    {
+     "k": "note",
+     "x": "③ 检查 ro.vendor.build.security_patch 与系统补丁是否一致；不一致则刷回官方 vendor"
+    },
+    {
+     "k": "note",
+     "x": "④ 回本应用 → 检测页复验"
+    }
+   ]
+  },
+  {
+   "n": 18,
+   "t": "TEE 密钥 · ATTESTATION_ID_SERIAL",
+   "c": "key",
+   "a": "处理 TEE/KeyAttestation 异常（keybox / TEE 模块 / 补丁级别）",
+   "g": "TEE 密钥 · ATTESTATION_ID_SERIAL（KeyAttestation 字段 / TEE 服务 / 属性 / 补丁 / keybox 文件）",
+   "b": "先备份现有 keybox 与模块配置；记录系统安全补丁日期",
+   "s": "keybox / TEE 改动可能不可逆；优先停用 TEE 模拟模块（TrickyStore / OhMyKeymint / TEESimulator）后重启复测",
+   "v": "重扫，「TEE 密钥 · ATTESTATION_ID_SERIAL」不再命中，KeyAttestation 恢复真机结果",
+   "st": [
+    {
+     "k": "note",
+     "x": "① Root 管理器 → 模块，停用 TrickyStore / OhMyKeymint / TEESimulator 等 TEE 相关模块"
+    },
+    {
+     "k": "note",
+     "x": "② 删除 /data/adb/tricky_store/keybox.xml 或恢复原厂 keybox；重启"
+    },
+    {
+     "k": "note",
+     "x": "③ 检查 ro.vendor.build.security_patch 与系统补丁是否一致；不一致则刷回官方 vendor"
+    },
+    {
+     "k": "note",
+     "x": "④ 回本应用 → 检测页复验"
+    }
+   ]
+  },
+  {
+   "n": 19,
+   "t": "TEE 密钥 · teeEnforced 补丁级别",
+   "c": "key",
+   "a": "处理 TEE/KeyAttestation 异常（keybox / TEE 模块 / 补丁级别）",
+   "g": "TEE 密钥 · teeEnforced 补丁级别（KeyAttestation 字段 / TEE 服务 / 属性 / 补丁 / keybox 文件）",
+   "b": "先备份现有 keybox 与模块配置；记录系统安全补丁日期",
+   "s": "keybox / TEE 改动可能不可逆；优先停用 TEE 模拟模块（TrickyStore / OhMyKeymint / TEESimulator）后重启复测",
+   "v": "重扫，「TEE 密钥 · teeEnforced 补丁级别」不再命中，KeyAttestation 恢复真机结果",
+   "st": [
+    {
+     "k": "note",
+     "x": "① Root 管理器 → 模块，停用 TrickyStore / OhMyKeymint / TEESimulator 等 TEE 相关模块"
+    },
+    {
+     "k": "note",
+     "x": "② 删除 /data/adb/tricky_store/keybox.xml 或恢复原厂 keybox；重启"
+    },
+    {
+     "k": "note",
+     "x": "③ 检查 ro.vendor.build.security_patch 与系统补丁是否一致；不一致则刷回官方 vendor"
+    },
+    {
+     "k": "note",
+     "x": "④ 回本应用 → 检测页复验"
+    }
+   ]
+  },
+  {
+   "n": 20,
+   "t": "TEE 密钥 · 证书链长度",
+   "c": "key",
+   "a": "处理 TEE/KeyAttestation 异常（keybox / TEE 模块 / 补丁级别）",
+   "g": "TEE 密钥 · 证书链长度（KeyAttestation 字段 / TEE 服务 / 属性 / 补丁 / keybox 文件）",
+   "b": "先备份现有 keybox 与模块配置；记录系统安全补丁日期",
+   "s": "keybox / TEE 改动可能不可逆；优先停用 TEE 模拟模块（TrickyStore / OhMyKeymint / TEESimulator）后重启复测",
+   "v": "重扫，「TEE 密钥 · 证书链长度」不再命中，KeyAttestation 恢复真机结果",
+   "st": [
+    {
+     "k": "note",
+     "x": "① Root 管理器 → 模块，停用 TrickyStore / OhMyKeymint / TEESimulator 等 TEE 相关模块"
+    },
+    {
+     "k": "note",
+     "x": "② 删除 /data/adb/tricky_store/keybox.xml 或恢复原厂 keybox；重启"
+    },
+    {
+     "k": "note",
+     "x": "③ 检查 ro.vendor.build.security_patch 与系统补丁是否一致；不一致则刷回官方 vendor"
+    },
+    {
+     "k": "note",
+     "x": "④ 回本应用 → 检测页复验"
+    }
+   ]
+  },
+  {
+   "n": 21,
+   "t": "TEE 密钥 · 根证书自签",
+   "c": "key",
+   "a": "处理 TEE/KeyAttestation 异常（keybox / TEE 模块 / 补丁级别）",
+   "g": "TEE 密钥 · 根证书自签（KeyAttestation 字段 / TEE 服务 / 属性 / 补丁 / keybox 文件）",
+   "b": "先备份现有 keybox 与模块配置；记录系统安全补丁日期",
+   "s": "keybox / TEE 改动可能不可逆；优先停用 TEE 模拟模块（TrickyStore / OhMyKeymint / TEESimulator）后重启复测",
+   "v": "重扫，「TEE 密钥 · 根证书自签」不再命中，KeyAttestation 恢复真机结果",
+   "st": [
+    {
+     "k": "note",
+     "x": "① Root 管理器 → 模块，停用 TrickyStore / OhMyKeymint / TEESimulator 等 TEE 相关模块"
+    },
+    {
+     "k": "note",
+     "x": "② 删除 /data/adb/tricky_store/keybox.xml 或恢复原厂 keybox；重启"
+    },
+    {
+     "k": "note",
+     "x": "③ 检查 ro.vendor.build.security_patch 与系统补丁是否一致；不一致则刷回官方 vendor"
+    },
+    {
+     "k": "note",
+     "x": "④ 回本应用 → 检测页复验"
+    }
+   ]
+  },
+  {
+   "n": 22,
+   "t": "TEE 密钥 · 根证书非测试根",
+   "c": "key",
+   "a": "处理 TEE/KeyAttestation 异常（keybox / TEE 模块 / 补丁级别）",
+   "g": "TEE 密钥 · 根证书非测试根（KeyAttestation 字段 / TEE 服务 / 属性 / 补丁 / keybox 文件）",
+   "b": "先备份现有 keybox 与模块配置；记录系统安全补丁日期",
+   "s": "keybox / TEE 改动可能不可逆；优先停用 TEE 模拟模块（TrickyStore / OhMyKeymint / TEESimulator）后重启复测",
+   "v": "重扫，「TEE 密钥 · 根证书非测试根」不再命中，KeyAttestation 恢复真机结果",
+   "st": [
+    {
+     "k": "note",
+     "x": "① Root 管理器 → 模块，停用 TrickyStore / OhMyKeymint / TEESimulator 等 TEE 相关模块"
+    },
+    {
+     "k": "note",
+     "x": "② 删除 /data/adb/tricky_store/keybox.xml 或恢复原厂 keybox；重启"
+    },
+    {
+     "k": "note",
+     "x": "③ 检查 ro.vendor.build.security_patch 与系统补丁是否一致；不一致则刷回官方 vendor"
+    },
+    {
+     "k": "note",
+     "x": "④ 回本应用 → 检测页复验"
+    }
+   ]
+  },
+  {
+   "n": 23,
+   "t": "TEE 密钥 · 叶证书签名算法一致",
+   "c": "key",
+   "a": "处理 TEE/KeyAttestation 异常（keybox / TEE 模块 / 补丁级别）",
+   "g": "TEE 密钥 · 叶证书签名算法一致（KeyAttestation 字段 / TEE 服务 / 属性 / 补丁 / keybox 文件）",
+   "b": "先备份现有 keybox 与模块配置；记录系统安全补丁日期",
+   "s": "keybox / TEE 改动可能不可逆；优先停用 TEE 模拟模块（TrickyStore / OhMyKeymint / TEESimulator）后重启复测",
+   "v": "重扫，「TEE 密钥 · 叶证书签名算法一致」不再命中，KeyAttestation 恢复真机结果",
+   "st": [
+    {
+     "k": "note",
+     "x": "① Root 管理器 → 模块，停用 TrickyStore / OhMyKeymint / TEESimulator 等 TEE 相关模块"
+    },
+    {
+     "k": "note",
+     "x": "② 删除 /data/adb/tricky_store/keybox.xml 或恢复原厂 keybox；重启"
+    },
+    {
+     "k": "note",
+     "x": "③ 检查 ro.vendor.build.security_patch 与系统补丁是否一致；不一致则刷回官方 vendor"
+    },
+    {
+     "k": "note",
+     "x": "④ 回本应用 → 检测页复验"
+    }
+   ]
+  },
+  {
+   "n": 24,
+   "t": "TEE 密钥 · 密钥算法",
+   "c": "key",
+   "a": "处理 TEE/KeyAttestation 异常（keybox / TEE 模块 / 补丁级别）",
+   "g": "TEE 密钥 · 密钥算法（KeyAttestation 字段 / TEE 服务 / 属性 / 补丁 / keybox 文件）",
+   "b": "先备份现有 keybox 与模块配置；记录系统安全补丁日期",
+   "s": "keybox / TEE 改动可能不可逆；优先停用 TEE 模拟模块（TrickyStore / OhMyKeymint / TEESimulator）后重启复测",
+   "v": "重扫，「TEE 密钥 · 密钥算法」不再命中，KeyAttestation 恢复真机结果",
+   "st": [
+    {
+     "k": "note",
+     "x": "① Root 管理器 → 模块，停用 TrickyStore / OhMyKeymint / TEESimulator 等 TEE 相关模块"
+    },
+    {
+     "k": "note",
+     "x": "② 删除 /data/adb/tricky_store/keybox.xml 或恢复原厂 keybox；重启"
+    },
+    {
+     "k": "note",
+     "x": "③ 检查 ro.vendor.build.security_patch 与系统补丁是否一致；不一致则刷回官方 vendor"
+    },
+    {
+     "k": "note",
+     "x": "④ 回本应用 → 检测页复验"
+    }
+   ]
+  },
+  {
+   "n": 25,
+   "t": "TEE 密钥 · 安全补丁年限",
+   "c": "key",
+   "a": "处理 TEE/KeyAttestation 异常（keybox / TEE 模块 / 补丁级别）",
+   "g": "TEE 密钥 · 安全补丁年限（KeyAttestation 字段 / TEE 服务 / 属性 / 补丁 / keybox 文件）",
+   "b": "先备份现有 keybox 与模块配置；记录系统安全补丁日期",
+   "s": "keybox / TEE 改动可能不可逆；优先停用 TEE 模拟模块（TrickyStore / OhMyKeymint / TEESimulator）后重启复测",
+   "v": "重扫，「TEE 密钥 · 安全补丁年限」不再命中，KeyAttestation 恢复真机结果",
+   "st": [
+    {
+     "k": "note",
+     "x": "① Root 管理器 → 模块，停用 TrickyStore / OhMyKeymint / TEESimulator 等 TEE 相关模块"
+    },
+    {
+     "k": "note",
+     "x": "② 删除 /data/adb/tricky_store/keybox.xml 或恢复原厂 keybox；重启"
+    },
+    {
+     "k": "note",
+     "x": "③ 检查 ro.vendor.build.security_patch 与系统补丁是否一致；不一致则刷回官方 vendor"
+    },
+    {
+     "k": "note",
+     "x": "④ 回本应用 → 检测页复验"
+    }
+   ]
+  },
+  {
+   "n": 26,
+   "t": "TEE 服务 · KeyMint",
+   "c": "key",
+   "a": "处理 TEE/KeyAttestation 异常（keybox / TEE 模块 / 补丁级别）",
+   "g": "TEE 服务 · KeyMint（KeyAttestation 字段 / TEE 服务 / 属性 / 补丁 / keybox 文件）",
+   "b": "先备份现有 keybox 与模块配置；记录系统安全补丁日期",
+   "s": "keybox / TEE 改动可能不可逆；优先停用 TEE 模拟模块（TrickyStore / OhMyKeymint / TEESimulator）后重启复测",
+   "v": "重扫，「TEE 服务 · KeyMint」不再命中，KeyAttestation 恢复真机结果",
+   "st": [
+    {
+     "k": "note",
+     "x": "① Root 管理器 → 模块，停用 TrickyStore / OhMyKeymint / TEESimulator 等 TEE 相关模块"
+    },
+    {
+     "k": "note",
+     "x": "② 删除 /data/adb/tricky_store/keybox.xml 或恢复原厂 keybox；重启"
+    },
+    {
+     "k": "note",
+     "x": "③ 检查 ro.vendor.build.security_patch 与系统补丁是否一致；不一致则刷回官方 vendor"
+    },
+    {
+     "k": "note",
+     "x": "④ 回本应用 → 检测页复验"
+    }
+   ]
+  },
+  {
+   "n": 27,
+   "t": "TEE 服务 · RemotelyProvisionedComponent",
+   "c": "key",
+   "a": "处理 TEE/KeyAttestation 异常（keybox / TEE 模块 / 补丁级别）",
+   "g": "TEE 服务 · RemotelyProvisionedComponent（KeyAttestation 字段 / TEE 服务 / 属性 / 补丁 / keybox 文件）",
+   "b": "先备份现有 keybox 与模块配置；记录系统安全补丁日期",
+   "s": "keybox / TEE 改动可能不可逆；优先停用 TEE 模拟模块（TrickyStore / OhMyKeymint / TEESimulator）后重启复测",
+   "v": "重扫，「TEE 服务 · RemotelyProvisionedComponent」不再命中，KeyAttestation 恢复真机结果",
+   "st": [
+    {
+     "k": "note",
+     "x": "① Root 管理器 → 模块，停用 TrickyStore / OhMyKeymint / TEESimulator 等 TEE 相关模块"
+    },
+    {
+     "k": "note",
+     "x": "② 删除 /data/adb/tricky_store/keybox.xml 或恢复原厂 keybox；重启"
+    },
+    {
+     "k": "note",
+     "x": "③ 检查 ro.vendor.build.security_patch 与系统补丁是否一致；不一致则刷回官方 vendor"
+    },
+    {
+     "k": "note",
+     "x": "④ 回本应用 → 检测页复验"
+    }
+   ]
+  },
+  {
+   "n": 28,
+   "t": "TEE 服务 · Soter",
+   "c": "key",
+   "a": "处理 TEE/KeyAttestation 异常（keybox / TEE 模块 / 补丁级别）",
+   "g": "TEE 服务 · Soter（KeyAttestation 字段 / TEE 服务 / 属性 / 补丁 / keybox 文件）",
+   "b": "先备份现有 keybox 与模块配置；记录系统安全补丁日期",
+   "s": "keybox / TEE 改动可能不可逆；优先停用 TEE 模拟模块（TrickyStore / OhMyKeymint / TEESimulator）后重启复测",
+   "v": "重扫，「TEE 服务 · Soter」不再命中，KeyAttestation 恢复真机结果",
+   "st": [
+    {
+     "k": "note",
+     "x": "① Root 管理器 → 模块，停用 TrickyStore / OhMyKeymint / TEESimulator 等 TEE 相关模块"
+    },
+    {
+     "k": "note",
+     "x": "② 删除 /data/adb/tricky_store/keybox.xml 或恢复原厂 keybox；重启"
+    },
+    {
+     "k": "note",
+     "x": "③ 检查 ro.vendor.build.security_patch 与系统补丁是否一致；不一致则刷回官方 vendor"
+    },
+    {
+     "k": "note",
+     "x": "④ 回本应用 → 检测页复验"
+    }
+   ]
+  },
+  {
+   "n": 29,
+   "t": "TEE 服务 · SecureProcessor",
+   "c": "key",
+   "a": "处理 TEE/KeyAttestation 异常（keybox / TEE 模块 / 补丁级别）",
+   "g": "TEE 服务 · SecureProcessor（KeyAttestation 字段 / TEE 服务 / 属性 / 补丁 / keybox 文件）",
+   "b": "先备份现有 keybox 与模块配置；记录系统安全补丁日期",
+   "s": "keybox / TEE 改动可能不可逆；优先停用 TEE 模拟模块（TrickyStore / OhMyKeymint / TEESimulator）后重启复测",
+   "v": "重扫，「TEE 服务 · SecureProcessor」不再命中，KeyAttestation 恢复真机结果",
+   "st": [
+    {
+     "k": "note",
+     "x": "① Root 管理器 → 模块，停用 TrickyStore / OhMyKeymint / TEESimulator 等 TEE 相关模块"
+    },
+    {
+     "k": "note",
+     "x": "② 删除 /data/adb/tricky_store/keybox.xml 或恢复原厂 keybox；重启"
+    },
+    {
+     "k": "note",
+     "x": "③ 检查 ro.vendor.build.security_patch 与系统补丁是否一致；不一致则刷回官方 vendor"
+    },
+    {
+     "k": "note",
+     "x": "④ 回本应用 → 检测页复验"
+    }
+   ]
+  },
+  {
+   "n": 30,
+   "t": "TEE 服务 · Widevine DRM",
+   "c": "key",
+   "a": "处理 TEE/KeyAttestation 异常（keybox / TEE 模块 / 补丁级别）",
+   "g": "TEE 服务 · Widevine DRM（KeyAttestation 字段 / TEE 服务 / 属性 / 补丁 / keybox 文件）",
+   "b": "先备份现有 keybox 与模块配置；记录系统安全补丁日期",
+   "s": "keybox / TEE 改动可能不可逆；优先停用 TEE 模拟模块（TrickyStore / OhMyKeymint / TEESimulator）后重启复测",
+   "v": "重扫，「TEE 服务 · Widevine DRM」不再命中，KeyAttestation 恢复真机结果",
+   "st": [
+    {
+     "k": "note",
+     "x": "① Root 管理器 → 模块，停用 TrickyStore / OhMyKeymint / TEESimulator 等 TEE 相关模块"
+    },
+    {
+     "k": "note",
+     "x": "② 删除 /data/adb/tricky_store/keybox.xml 或恢复原厂 keybox；重启"
+    },
+    {
+     "k": "note",
+     "x": "③ 检查 ro.vendor.build.security_patch 与系统补丁是否一致；不一致则刷回官方 vendor"
+    },
+    {
+     "k": "note",
+     "x": "④ 回本应用 → 检测页复验"
+    }
+   ]
+  },
+  {
+   "n": 31,
+   "t": "TEE 服务 · Gatekeeper",
+   "c": "key",
+   "a": "处理 TEE/KeyAttestation 异常（keybox / TEE 模块 / 补丁级别）",
+   "g": "TEE 服务 · Gatekeeper（KeyAttestation 字段 / TEE 服务 / 属性 / 补丁 / keybox 文件）",
+   "b": "先备份现有 keybox 与模块配置；记录系统安全补丁日期",
+   "s": "keybox / TEE 改动可能不可逆；优先停用 TEE 模拟模块（TrickyStore / OhMyKeymint / TEESimulator）后重启复测",
+   "v": "重扫，「TEE 服务 · Gatekeeper」不再命中，KeyAttestation 恢复真机结果",
+   "st": [
+    {
+     "k": "note",
+     "x": "① Root 管理器 → 模块，停用 TrickyStore / OhMyKeymint / TEESimulator 等 TEE 相关模块"
+    },
+    {
+     "k": "note",
+     "x": "② 删除 /data/adb/tricky_store/keybox.xml 或恢复原厂 keybox；重启"
+    },
+    {
+     "k": "note",
+     "x": "③ 检查 ro.vendor.build.security_patch 与系统补丁是否一致；不一致则刷回官方 vendor"
+    },
+    {
+     "k": "note",
+     "x": "④ 回本应用 → 检测页复验"
+    }
+   ]
+  },
+  {
+   "n": 32,
+   "t": "TEE 服务 · keystore2 运行",
+   "c": "key",
+   "a": "处理 TEE/KeyAttestation 异常（keybox / TEE 模块 / 补丁级别）",
+   "g": "TEE 服务 · keystore2 运行（KeyAttestation 字段 / TEE 服务 / 属性 / 补丁 / keybox 文件）",
+   "b": "先备份现有 keybox 与模块配置；记录系统安全补丁日期",
+   "s": "keybox / TEE 改动可能不可逆；优先停用 TEE 模拟模块（TrickyStore / OhMyKeymint / TEESimulator）后重启复测",
+   "v": "重扫，「TEE 服务 · keystore2 运行」不再命中，KeyAttestation 恢复真机结果",
+   "st": [
+    {
+     "k": "note",
+     "x": "① Root 管理器 → 模块，停用 TrickyStore / OhMyKeymint / TEESimulator 等 TEE 相关模块"
+    },
+    {
+     "k": "note",
+     "x": "② 删除 /data/adb/tricky_store/keybox.xml 或恢复原厂 keybox；重启"
+    },
+    {
+     "k": "note",
+     "x": "③ 检查 ro.vendor.build.security_patch 与系统补丁是否一致；不一致则刷回官方 vendor"
+    },
+    {
+     "k": "note",
+     "x": "④ 回本应用 → 检测页复验"
+    }
+   ]
+  },
+  {
+   "n": 33,
+   "t": "TEE 属性 · ro.hardware.keystore_desede",
+   "c": "key",
+   "a": "处理 TEE/KeyAttestation 异常（keybox / TEE 模块 / 补丁级别）",
+   "g": "TEE 属性 · ro.hardware.keystore_desede（KeyAttestation 字段 / TEE 服务 / 属性 / 补丁 / keybox 文件）",
+   "b": "先备份现有 keybox 与模块配置；记录系统安全补丁日期",
+   "s": "keybox / TEE 改动可能不可逆；优先停用 TEE 模拟模块（TrickyStore / OhMyKeymint / TEESimulator）后重启复测",
+   "v": "重扫，「TEE 属性 · ro.hardware.keystore_desede」不再命中，KeyAttestation 恢复真机结果",
+   "st": [
+    {
+     "k": "note",
+     "x": "① Root 管理器 → 模块，停用 TrickyStore / OhMyKeymint / TEESimulator 等 TEE 相关模块"
+    },
+    {
+     "k": "note",
+     "x": "② 删除 /data/adb/tricky_store/keybox.xml 或恢复原厂 keybox；重启"
+    },
+    {
+     "k": "note",
+     "x": "③ 检查 ro.vendor.build.security_patch 与系统补丁是否一致；不一致则刷回官方 vendor"
+    },
+    {
+     "k": "note",
+     "x": "④ 回本应用 → 检测页复验"
+    }
+   ]
+  },
+  {
+   "n": 34,
+   "t": "TEE 属性 · StrongBox/KeyMint 属性组",
+   "c": "key",
+   "a": "处理 TEE/KeyAttestation 异常（keybox / TEE 模块 / 补丁级别）",
+   "g": "TEE 属性 · StrongBox/KeyMint 属性组（KeyAttestation 字段 / TEE 服务 / 属性 / 补丁 / keybox 文件）",
+   "b": "先备份现有 keybox 与模块配置；记录系统安全补丁日期",
+   "s": "keybox / TEE 改动可能不可逆；优先停用 TEE 模拟模块（TrickyStore / OhMyKeymint / TEESimulator）后重启复测",
+   "v": "重扫，「TEE 属性 · StrongBox/KeyMint 属性组」不再命中，KeyAttestation 恢复真机结果",
+   "st": [
+    {
+     "k": "note",
+     "x": "① Root 管理器 → 模块，停用 TrickyStore / OhMyKeymint / TEESimulator 等 TEE 相关模块"
+    },
+    {
+     "k": "note",
+     "x": "② 删除 /data/adb/tricky_store/keybox.xml 或恢复原厂 keybox；重启"
+    },
+    {
+     "k": "note",
+     "x": "③ 检查 ro.vendor.build.security_patch 与系统补丁是否一致；不一致则刷回官方 vendor"
+    },
+    {
+     "k": "note",
+     "x": "④ 回本应用 → 检测页复验"
+    }
+   ]
+  },
+  {
+   "n": 35,
+   "t": "TEE 补丁 · vendor 与 system 一致",
+   "c": "key",
+   "a": "处理 TEE/KeyAttestation 异常（keybox / TEE 模块 / 补丁级别）",
+   "g": "TEE 补丁 · vendor 与 system 一致（KeyAttestation 字段 / TEE 服务 / 属性 / 补丁 / keybox 文件）",
+   "b": "先备份现有 keybox 与模块配置；记录系统安全补丁日期",
+   "s": "keybox / TEE 改动可能不可逆；优先停用 TEE 模拟模块（TrickyStore / OhMyKeymint / TEESimulator）后重启复测",
+   "v": "重扫，「TEE 补丁 · vendor 与 system 一致」不再命中，KeyAttestation 恢复真机结果",
+   "st": [
+    {
+     "k": "note",
+     "x": "① Root 管理器 → 模块，停用 TrickyStore / OhMyKeymint / TEESimulator 等 TEE 相关模块"
+    },
+    {
+     "k": "note",
+     "x": "② 删除 /data/adb/tricky_store/keybox.xml 或恢复原厂 keybox；重启"
+    },
+    {
+     "k": "note",
+     "x": "③ 检查 ro.vendor.build.security_patch 与系统补丁是否一致；不一致则刷回官方 vendor"
+    },
+    {
+     "k": "note",
+     "x": "④ 回本应用 → 检测页复验"
+    }
+   ]
+  },
+  {
+   "n": 36,
+   "t": "TEE 属性 · ro.hardware.strongbox_tee",
+   "c": "key",
+   "a": "处理 TEE/KeyAttestation 异常（keybox / TEE 模块 / 补丁级别）",
+   "g": "TEE 属性 · ro.hardware.strongbox_tee（KeyAttestation 字段 / TEE 服务 / 属性 / 补丁 / keybox 文件）",
+   "b": "先备份现有 keybox 与模块配置；记录系统安全补丁日期",
+   "s": "keybox / TEE 改动可能不可逆；优先停用 TEE 模拟模块（TrickyStore / OhMyKeymint / TEESimulator）后重启复测",
+   "v": "重扫，「TEE 属性 · ro.hardware.strongbox_tee」不再命中，KeyAttestation 恢复真机结果",
+   "st": [
+    {
+     "k": "note",
+     "x": "① Root 管理器 → 模块，停用 TrickyStore / OhMyKeymint / TEESimulator 等 TEE 相关模块"
+    },
+    {
+     "k": "note",
+     "x": "② 删除 /data/adb/tricky_store/keybox.xml 或恢复原厂 keybox；重启"
+    },
+    {
+     "k": "note",
+     "x": "③ 检查 ro.vendor.build.security_patch 与系统补丁是否一致；不一致则刷回官方 vendor"
+    },
+    {
+     "k": "note",
+     "x": "④ 回本应用 → 检测页复验"
+    }
+   ]
+  },
+  {
+   "n": 37,
+   "t": "TEE 属性 · ro.boot.strongbox",
+   "c": "key",
+   "a": "处理 TEE/KeyAttestation 异常（keybox / TEE 模块 / 补丁级别）",
+   "g": "TEE 属性 · ro.boot.strongbox（KeyAttestation 字段 / TEE 服务 / 属性 / 补丁 / keybox 文件）",
+   "b": "先备份现有 keybox 与模块配置；记录系统安全补丁日期",
+   "s": "keybox / TEE 改动可能不可逆；优先停用 TEE 模拟模块（TrickyStore / OhMyKeymint / TEESimulator）后重启复测",
+   "v": "重扫，「TEE 属性 · ro.boot.strongbox」不再命中，KeyAttestation 恢复真机结果",
+   "st": [
+    {
+     "k": "note",
+     "x": "① Root 管理器 → 模块，停用 TrickyStore / OhMyKeymint / TEESimulator 等 TEE 相关模块"
+    },
+    {
+     "k": "note",
+     "x": "② 删除 /data/adb/tricky_store/keybox.xml 或恢复原厂 keybox；重启"
+    },
+    {
+     "k": "note",
+     "x": "③ 检查 ro.vendor.build.security_patch 与系统补丁是否一致；不一致则刷回官方 vendor"
+    },
+    {
+     "k": "note",
+     "x": "④ 回本应用 → 检测页复验"
+    }
+   ]
+  },
+  {
+   "n": 38,
+   "t": "TEE 属性 · ro.boot.tee",
+   "c": "key",
+   "a": "处理 TEE/KeyAttestation 异常（keybox / TEE 模块 / 补丁级别）",
+   "g": "TEE 属性 · ro.boot.tee（KeyAttestation 字段 / TEE 服务 / 属性 / 补丁 / keybox 文件）",
+   "b": "先备份现有 keybox 与模块配置；记录系统安全补丁日期",
+   "s": "keybox / TEE 改动可能不可逆；优先停用 TEE 模拟模块（TrickyStore / OhMyKeymint / TEESimulator）后重启复测",
+   "v": "重扫，「TEE 属性 · ro.boot.tee」不再命中，KeyAttestation 恢复真机结果",
+   "st": [
+    {
+     "k": "note",
+     "x": "① Root 管理器 → 模块，停用 TrickyStore / OhMyKeymint / TEESimulator 等 TEE 相关模块"
+    },
+    {
+     "k": "note",
+     "x": "② 删除 /data/adb/tricky_store/keybox.xml 或恢复原厂 keybox；重启"
+    },
+    {
+     "k": "note",
+     "x": "③ 检查 ro.vendor.build.security_patch 与系统补丁是否一致；不一致则刷回官方 vendor"
+    },
+    {
+     "k": "note",
+     "x": "④ 回本应用 → 检测页复验"
+    }
+   ]
+  },
+  {
+   "n": 39,
+   "t": "TEE 文件 · tricky_store/keybox.xml",
+   "c": "key",
+   "a": "处理 TEE/KeyAttestation 异常（keybox / TEE 模块 / 补丁级别）",
+   "g": "TEE 文件 · tricky_store/keybox.xml（KeyAttestation 字段 / TEE 服务 / 属性 / 补丁 / keybox 文件）",
+   "b": "先备份现有 keybox 与模块配置；记录系统安全补丁日期",
+   "s": "keybox / TEE 改动可能不可逆；优先停用 TEE 模拟模块（TrickyStore / OhMyKeymint / TEESimulator）后重启复测",
+   "v": "重扫，「TEE 文件 · tricky_store/keybox.xml」不再命中，KeyAttestation 恢复真机结果",
+   "st": [
+    {
+     "k": "note",
+     "x": "① Root 管理器 → 模块，停用 TrickyStore / OhMyKeymint / TEESimulator 等 TEE 相关模块"
+    },
+    {
+     "k": "note",
+     "x": "② 删除 /data/adb/tricky_store/keybox.xml 或恢复原厂 keybox；重启"
+    },
+    {
+     "k": "note",
+     "x": "③ 检查 ro.vendor.build.security_patch 与系统补丁是否一致；不一致则刷回官方 vendor"
+    },
+    {
+     "k": "note",
+     "x": "④ 回本应用 → 检测页复验"
+    }
+   ]
+  },
+  {
+   "n": 40,
+   "t": "TEE 文件 · SoterService",
+   "c": "key",
+   "a": "处理 TEE/KeyAttestation 异常（keybox / TEE 模块 / 补丁级别）",
+   "g": "TEE 文件 · SoterService（KeyAttestation 字段 / TEE 服务 / 属性 / 补丁 / keybox 文件）",
+   "b": "先备份现有 keybox 与模块配置；记录系统安全补丁日期",
+   "s": "keybox / TEE 改动可能不可逆；优先停用 TEE 模拟模块（TrickyStore / OhMyKeymint / TEESimulator）后重启复测",
+   "v": "重扫，「TEE 文件 · SoterService」不再命中，KeyAttestation 恢复真机结果",
+   "st": [
+    {
+     "k": "note",
+     "x": "① Root 管理器 → 模块，停用 TrickyStore / OhMyKeymint / TEESimulator 等 TEE 相关模块"
+    },
+    {
+     "k": "note",
+     "x": "② 删除 /data/adb/tricky_store/keybox.xml 或恢复原厂 keybox；重启"
+    },
+    {
+     "k": "note",
+     "x": "③ 检查 ro.vendor.build.security_patch 与系统补丁是否一致；不一致则刷回官方 vendor"
+    },
+    {
+     "k": "note",
+     "x": "④ 回本应用 → 检测页复验"
+    }
+   ]
+  },
+  {
+   "n": 41,
+   "t": "非系统用户 CA",
+   "c": "key",
+   "a": "按展开项的命中子项排查并消除异常环境",
+   "g": "非系统用户 CA",
+   "b": "先展开本项查看命中子项与检测依据；记录路径/包名/属性值",
+   "s": "只处理你确认的异常；不确定时不要直接删除系统文件（可能变砖/丢数据）",
+   "v": "重扫，「非系统用户 CA」不再命中即闭环",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 展开本项，读「命中」子项的具体依据"
+    },
+    {
+     "k": "note",
+     "x": "② 按依据在设置/应用/模块管理器中定位对应对象"
+    },
+    {
+     "k": "note",
+     "x": "③ 停用/卸载/恢复原厂后重启，回本应用复验"
+    }
+   ]
+  },
+  {
+   "n": 42,
+   "t": "TEE AES 解密时序 (TEESimulator)",
+   "c": "key",
+   "a": "核对 TEE AES 操作时延是否异常（TEESimulator 软实现线索）",
+   "g": "AndroidKeyStore AES-GCM 解密时延 vs JCA 软件 AES 时延",
+   "b": "记录实测的两个 µs/次 与比值（展开子项）",
+   "s": "该项没有公开阈值，只作基线记录；比值<0.8 仅 WARN；不要仅凭它为设备定性",
+   "v": "重扫，比值恢复正常或稳定",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 展开本项看 Keystore 与软件 AES 的 µs/次、比值"
+    },
+    {
+     "k": "note",
+     "x": "② 若比值异常低（<0.8）：检查是否装了 TEESimulator/TrickyStore/OhMyKeymint 等 TEE 模拟模块"
+    },
+    {
+     "k": "note",
+     "x": "③ Root 管理器停用相关模块后重启复测"
+    },
+    {
+     "k": "note",
+     "x": "④ 正常 TEE 设备：Keystore 往返应明显慢于软件 AES（常见 10× 以上）"
+    }
+   ]
+  },
+  {
+   "n": 43,
+   "t": "软件 CA 冒充 TEE 声明",
+   "c": "key",
+   "a": "修复 TEE 证明：换 keybox / 密钥模块并正确配置，改完重启复测",
+   "g": "软件 CA 冒充 TEE 声明（KeyInfo / attestation / RootOfTrust / 证明基线 / 签发链）",
+   "b": "先备份 /data/adb/tricky_store（keybox.xml、target.txt、security_patch.txt）与现用密钥模块名；记录当前证书链根/安全级别",
+   "s": "TEE 证明类改动不可逆且可能影响银行/支付类应用；换 keybox 有风险，先备份；不同时叠加多个隐藏/密钥模块",
+   "v": "重扫，该项不再命中（或不再出现 KeyInfo/attestation 不一致、基线漂移警告）",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 确认当前密钥模块：/data/adb/tricky_store/keybox.xml（TrickyStore / TEESimulator-RS / OhMyKeymint）"
+    },
+    {
+     "k": "note",
+     "x": "② 换/更新 keybox：非 AOSP 测试根、未吊销（可用 keybox-tools 查吊销）；或 TS 插件 webUI 配置"
+    },
+    {
+     "k": "note",
+     "x": "③ target.txt 给本应用包名加 !（强制处理）；security_patch.txt 与系统补丁同步；boot hash 与真机一致"
+    },
+    {
+     "k": "note",
+     "x": "④ 重启手机后再复扫；若基线漂移来自系统/补丁升级可先忽略（仅 WARN）"
+    },
+    {
+     "k": "note",
+     "x": "⑤ 换一个模块测试：TrickyStore ↔ TEESimulator-RS ↔ OhMyKeymint；一次只改一个变量"
+    }
+   ]
+  },
+  {
+   "n": 44,
+   "t": "等价参数双密钥一致 (S06A)",
+   "c": "key",
+   "a": "修复 TEE 证明：换 keybox / 密钥模块并正确配置，改完重启复测",
+   "g": "等价参数双密钥一致 (S06A)（KeyInfo / attestation / RootOfTrust / 证明基线 / 签发链）",
+   "b": "先备份 /data/adb/tricky_store（keybox.xml、target.txt、security_patch.txt）与现用密钥模块名；记录当前证书链根/安全级别",
+   "s": "TEE 证明类改动不可逆且可能影响银行/支付类应用；换 keybox 有风险，先备份；不同时叠加多个隐藏/密钥模块",
+   "v": "重扫，该项不再命中（或不再出现 KeyInfo/attestation 不一致、基线漂移警告）",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 确认当前密钥模块：/data/adb/tricky_store/keybox.xml（TrickyStore / TEESimulator-RS / OhMyKeymint）"
+    },
+    {
+     "k": "note",
+     "x": "② 换/更新 keybox：非 AOSP 测试根、未吊销（可用 keybox-tools 查吊销）；或 TS 插件 webUI 配置"
+    },
+    {
+     "k": "note",
+     "x": "③ target.txt 给本应用包名加 !（强制处理）；security_patch.txt 与系统补丁同步；boot hash 与真机一致"
+    },
+    {
+     "k": "note",
+     "x": "④ 重启手机后再复扫；若基线漂移来自系统/补丁升级可先忽略（仅 WARN）"
+    },
+    {
+     "k": "note",
+     "x": "⑤ 换一个模块测试：TrickyStore ↔ TEESimulator-RS ↔ OhMyKeymint；一次只改一个变量"
+    }
+   ]
+  },
+  {
+   "n": 45,
+   "t": "过期密钥仍需被拒 (usageExpire)",
+   "c": "key",
+   "a": "修复 TEE 证明：换 keybox / 密钥模块并正确配置，改完重启复测",
+   "g": "过期密钥仍需被拒 (usageExpire)（KeyInfo / attestation / RootOfTrust / 证明基线 / 签发链）",
+   "b": "先备份 /data/adb/tricky_store（keybox.xml、target.txt、security_patch.txt）与现用密钥模块名；记录当前证书链根/安全级别",
+   "s": "TEE 证明类改动不可逆且可能影响银行/支付类应用；换 keybox 有风险，先备份；不同时叠加多个隐藏/密钥模块",
+   "v": "重扫，该项不再命中（或不再出现 KeyInfo/attestation 不一致、基线漂移警告）",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 确认当前密钥模块：/data/adb/tricky_store/keybox.xml（TrickyStore / TEESimulator-RS / OhMyKeymint）"
+    },
+    {
+     "k": "note",
+     "x": "② 换/更新 keybox：非 AOSP 测试根、未吊销（可用 keybox-tools 查吊销）；或 TS 插件 webUI 配置"
+    },
+    {
+     "k": "note",
+     "x": "③ target.txt 给本应用包名加 !（强制处理）；security_patch.txt 与系统补丁同步；boot hash 与真机一致"
+    },
+    {
+     "k": "note",
+     "x": "④ 重启手机后再复扫；若基线漂移来自系统/补丁升级可先忽略（仅 WARN）"
+    },
+    {
+     "k": "note",
+     "x": "⑤ 换一个模块测试：TrickyStore ↔ TEESimulator-RS ↔ OhMyKeymint；一次只改一个变量"
+    }
+   ]
+  },
+  {
+   "n": 46,
+   "t": "early-boot 密钥导入应被拒",
+   "c": "key",
+   "a": "修复 TEE 证明：换 keybox / 密钥模块并正确配置，改完重启复测",
+   "g": "early-boot 密钥导入应被拒（KeyInfo / attestation / RootOfTrust / 证明基线 / 签发链）",
+   "b": "先备份 /data/adb/tricky_store（keybox.xml、target.txt、security_patch.txt）与现用密钥模块名；记录当前证书链根/安全级别",
+   "s": "TEE 证明类改动不可逆且可能影响银行/支付类应用；换 keybox 有风险，先备份；不同时叠加多个隐藏/密钥模块",
+   "v": "重扫，该项不再命中（或不再出现 KeyInfo/attestation 不一致、基线漂移警告）",
+   "st": [
+    {
+     "k": "note",
+     "x": "① 确认当前密钥模块：/data/adb/tricky_store/keybox.xml（TrickyStore / TEESimulator-RS / OhMyKeymint）"
+    },
+    {
+     "k": "note",
+     "x": "② 换/更新 keybox：非 AOSP 测试根、未吊销（可用 keybox-tools 查吊销）；或 TS 插件 webUI 配置"
+    },
+    {
+     "k": "note",
+     "x": "③ target.txt 给本应用包名加 !（强制处理）；security_patch.txt 与系统补丁同步；boot hash 与真机一致"
+    },
+    {
+     "k": "note",
+     "x": "④ 重启手机后再复扫；若基线漂移来自系统/补丁升级可先忽略（仅 WARN）"
+    },
+    {
+     "k": "note",
+     "x": "⑤ 换一个模块测试：TrickyStore ↔ TEESimulator-RS ↔ OhMyKeymint；一次只改一个变量"
+    }
+   ]
+  }
+ ],
+ "stats": {
+  "root": {
+   "items": 170,
+   "with_cmd": 51,
+   "commands": 83
+  },
+  "hook": {
+   "items": 28,
+   "with_cmd": 8,
+   "commands": 8
+  },
+  "rom": {
+   "items": 21,
+   "with_cmd": 9,
+   "commands": 21
+  },
+  "key": {
+   "items": 46,
+   "with_cmd": 3,
+   "commands": 4
+  }
+ },
+ "totals": {
+  "items": 265,
+  "with_cmd": 71,
+  "commands": 116
+ }
+}
